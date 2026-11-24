@@ -1,8 +1,8 @@
 {
-    "name": "nest-starter",
+    "name": "tailor-api-parser",
     "version": "0.1.0",
     "private": true,
-    "description": "NestJS service starter: HTTP, config, logs, health, metrics, Postgres + Drizzle",
+    "description": "Tailor parser API: a raw vacancy into the single vacancy format, once, without any profile",
     "type": "module",
     "packageManager": "pnpm@12.23.0",
     "engines": {
