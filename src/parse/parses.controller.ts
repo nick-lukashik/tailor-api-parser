@@ -1,0 +1,123 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common'
+import { ApiAcceptedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
+import { TailorAccess } from '../access/access.guard.js'
+import { notFound } from '../common/http/app-error.js'
+import { ApiErrors } from '../common/openapi/openapi.js'
+import { DictionaryService } from '../dictionary/dictionary.service.js'
+import {
+    type ParseListQuery,
+    type PutSkillTerm,
+    parseDetailSchema,
+    parseListQuerySchema,
+    parseListSchema,
+    parseSchema,
+    putSkillTermSchema,
+    type RetryParse,
+    retryParseSchema,
+    skillTermListSchema,
+    skillTermSchema,
+} from './parses.schemas.js'
+import { ParsesService } from './parses.service.js'
+
+/** How the parse of a raw item went, its result, and a retry. */
+@ApiTags('parses')
+@Controller('parses')
+@TailorAccess()
+export class ParsesController {
+    constructor(private readonly parses: ParsesService) {}
+
+    @Get()
+    @ApiOperation({
+        summary: 'The newest parse of each raw item (`rawIds=a,b`), without the results',
+    })
+    @ApiOkResponse({
+        standardSchema: parseListSchema,
+    })
+    @ApiErrors(400, 401, 403)
+    latest(
+        @Query({
+            schema: parseListQuerySchema,
+        })
+        query: ParseListQuery,
+    ) {
+        return this.parses.latest(query.rawIds)
+    }
+
+    @Post('retry')
+    @HttpCode(HttpStatus.ACCEPTED)
+    @ApiOperation({
+        summary: 'Parse the newest text of a raw item once more, with a new model call',
+        description:
+            'For a failed parse, or to parse again after the dictionary changed. 409 while a parse is under way.',
+    })
+    @ApiAcceptedResponse({
+        standardSchema: parseSchema,
+    })
+    @ApiErrors(400, 401, 403, 404, 409)
+    retry(
+        @Body({
+            schema: retryParseSchema,
+        })
+        body: RetryParse,
+    ) {
+        return this.parses.retry(body.rawId)
+    }
+
+    @Get(':id')
+    @ApiOperation({
+        summary: 'One parse: the vacancy in the single format, the apply form, the report of the code checks',
+    })
+    @ApiOkResponse({
+        standardSchema: parseDetailSchema,
+    })
+    @ApiErrors(401, 403, 404)
+    detail(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                exceptionFactory: () => notFound('Parse'),
+            }),
+        )
+        id: string,
+    ) {
+        return this.parses.detail(id)
+    }
+}
+
+/** The dictionary of skill spellings and kinds. */
+@ApiTags('dictionary')
+@Controller('dictionary/skills')
+@TailorAccess()
+export class DictionaryController {
+    constructor(private readonly dictionary: DictionaryService) {}
+
+    @Get()
+    @ApiOperation({
+        summary: 'Every term with the spellings that point at it',
+    })
+    @ApiOkResponse({
+        standardSchema: skillTermListSchema,
+    })
+    @ApiErrors(401, 403)
+    list() {
+        return this.dictionary.list()
+    }
+
+    @Put()
+    @ApiOperation({
+        summary: 'Add a term or change it: the name a card shows, what it is, its other spellings',
+        description: 'Vacancies parsed before keep their spelling until they are parsed again.',
+    })
+    @ApiOkResponse({
+        standardSchema: skillTermSchema,
+    })
+    @ApiErrors(400, 401, 403)
+    put(
+        @Body({
+            schema: putSkillTermSchema,
+        })
+        body: PutSkillTerm,
+    ) {
+        return this.dictionary.put(body)
+    }
+}
