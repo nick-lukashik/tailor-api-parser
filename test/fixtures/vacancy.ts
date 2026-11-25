@@ -118,36 +118,43 @@ export const modelAnswer = (overrides: Partial<ModelVacancy> = {}): ModelVacancy
             name: 'Node.js',
             required: true,
             kind: 'technology',
+            oneOf: null,
         },
         {
             name: 'Postgres',
             required: true,
             kind: 'technology',
+            oneOf: null,
         },
         {
             name: 'TypeScript',
             required: true,
             kind: 'technology',
+            oneOf: null,
         },
         {
             name: 'LLM',
             required: true,
             kind: 'technology',
+            oneOf: null,
         },
         {
             name: 'K8s',
             required: false,
             kind: 'technology',
+            oneOf: null,
         },
         {
             name: 'postgresql',
             required: false,
             kind: 'technology',
+            oneOf: null,
         },
         {
             name: 'Dispatch tooling',
             required: false,
             kind: 'keyword',
+            oneOf: null,
         },
     ],
     requirements: [

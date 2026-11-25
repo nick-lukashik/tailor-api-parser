@@ -36,8 +36,17 @@ export class ParsesRepository {
         })
     }
 
-    /** The newest parse of every raw item whose newest parse is finished and older than the given prompt or format. */
-    async outdated(promptVersion: number, formatVersion: number, limit: number): Promise<ParseRow[]> {
+    /**
+     * The newest parse of every raw item whose newest parse is older than the
+     * given prompt or format: succeeded ones, and failed ones too when asked.
+     */
+    async outdated(
+        promptVersion: number,
+        formatVersion: number,
+        limit: number,
+        withFailed = false,
+    ): Promise<ParseRow[]> {
+        const statuses = withFailed ? sql`('succeeded', 'failed')` : sql`('succeeded')`
         const result = await this.db.execute<{
             id: string
         }>(sql`
@@ -46,7 +55,7 @@ export class ParsesRepository {
                   from parses
                  order by raw_id, raw_revision desc, attempt desc
             ) latest
-             where status in ('succeeded', 'failed')
+             where status in ${statuses}
                and (prompt_version < ${promptVersion} or format_version < ${formatVersion})
              limit ${limit}`)
         const ids = result.rows.map(row => row.id)

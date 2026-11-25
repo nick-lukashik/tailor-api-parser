@@ -83,7 +83,7 @@ export class ParsesController {
         })
         body: Reparse,
     ) {
-        return this.parses.reparseOutdated(body.limit)
+        return this.parses.reparseOutdated(body.limit, body.failed)
     }
 
     @Get(':id')

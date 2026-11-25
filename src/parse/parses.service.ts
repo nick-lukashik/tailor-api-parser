@@ -64,8 +64,8 @@ export class ParsesService {
      * of the same prompt and model when there is one (no model call), else asks
      * the model. Up to `limit` items per call.
      */
-    async reparseOutdated(limit: number) {
-        const outdated = await this.repository.outdated(PARSE_PROMPT_VERSION, VACANCY_FORMAT_VERSION, limit)
+    async reparseOutdated(limit: number, withFailed = false) {
+        const outdated = await this.repository.outdated(PARSE_PROMPT_VERSION, VACANCY_FORMAT_VERSION, limit, withFailed)
         const queued = await this.db.transaction(async tx => {
             const rows: ParseRow[] = []
             for (const latest of outdated) {

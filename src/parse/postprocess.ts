@@ -122,12 +122,31 @@ function normalizeSkills(
             canonical,
             required: skill.required,
             kind,
+            oneOf: groupLabel(skill.oneOf),
         })
     }
+    // A group of one is no choice: that skill is asked by itself.
+    const sizes = new Map<string, number>()
+    for (const skill of byKey.values()) if (skill.oneOf) sizes.set(skill.oneOf, (sizes.get(skill.oneOf) ?? 0) + 1)
     return [
         ...byKey.values(),
-    ]
+    ].map(skill =>
+        skill.oneOf && (sizes.get(skill.oneOf) ?? 0) < 2
+            ? {
+                  ...skill,
+                  oneOf: null,
+              }
+            : skill,
+    )
 }
+
+/** A `oneOf` label as code compares it: lowercase words joined by hyphens; null for none. */
+const groupLabel = (label: string | null): string | null =>
+    label
+        ?.toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || null
 
 /**
  * The model's answer into the vacancy of the single format: requirements whose

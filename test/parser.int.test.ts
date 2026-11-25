@@ -116,8 +116,8 @@ describe('raw items into vacancies', () => {
         const detail = (await (await t.as()).get(`/api/v1/parses/${parse.id}`)).body
         const { vacancy, report, applyForm } = detail
         expect(vacancy).toMatchObject({
-            formatVersion: 2,
-            promptVersion: 3,
+            formatVersion: 3,
+            promptVersion: 4,
             title: 'Senior Full-Stack Engineer',
             role: 'fullstack',
             primaryTech: 'TypeScript',
@@ -148,36 +148,42 @@ describe('raw items into vacancies', () => {
                 canonical: 'Node.js',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'Postgres',
                 canonical: 'PostgreSQL',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'TypeScript',
                 canonical: 'TypeScript',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'LLM',
                 canonical: 'LLM',
                 required: true,
                 kind: 'keyword',
+                oneOf: null,
             },
             {
                 name: 'K8s',
                 canonical: 'Kubernetes',
                 required: false,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'Dispatch tooling',
                 canonical: 'Dispatch tooling',
                 required: false,
                 kind: 'keyword',
+                oneOf: null,
             },
         ])
         expect(report.requirements).toEqual({
@@ -223,8 +229,8 @@ describe('raw items into vacancies', () => {
                     urlKey: 'https://boards.greenhouse.io/examplelabs/jobs/4012345',
                 },
                 versions: {
-                    format: 2,
-                    prompt: 3,
+                    format: 3,
+                    prompt: 4,
                     model: 'test-model',
                 },
                 vacancy: {
@@ -455,6 +461,7 @@ describe('raw items into vacancies', () => {
             canonical: 'Dispatch tooling',
             required: false,
             kind: 'technology',
+            oneOf: null,
         })
         await t.db.execute(sql`delete from skill_terms where name = 'Dispatch tooling'`)
     })

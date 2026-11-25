@@ -84,15 +84,15 @@ describe('toVacancy', () => {
     const run = (overrides = {}) =>
         toVacancy(modelAnswer(overrides), {
             rawText: POSTING,
-            promptVersion: 3,
+            promptVersion: 4,
             dictionary,
         })
 
     it('makes a vacancy of the single format', () => {
         const { vacancy } = run()
         expect(vacancySchema.safeParse(vacancy).success).toBe(true)
-        expect(vacancy.formatVersion).toBe(2)
-        expect(vacancy.promptVersion).toBe(3)
+        expect(vacancy.formatVersion).toBe(3)
+        expect(vacancy.promptVersion).toBe(4)
     })
 
     it('counts aiRequirements from the requirements that were kept', () => {
@@ -142,21 +142,25 @@ describe('toVacancy', () => {
                     name: 'ReactJS',
                     required: false,
                     kind: 'keyword',
+                    oneOf: null,
                 },
                 {
                     name: 'react',
                     required: true,
                     kind: 'technology',
+                    oneOf: null,
                 },
                 {
                     name: 'Braintrust',
                     required: false,
                     kind: 'technology',
+                    oneOf: null,
                 },
                 {
                     name: 'Calm on-call',
                     required: false,
                     kind: 'keyword',
+                    oneOf: null,
                 },
             ],
             primaryTech: 'golang',
@@ -167,18 +171,21 @@ describe('toVacancy', () => {
                 canonical: 'React',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'Braintrust',
                 canonical: 'Braintrust',
                 required: false,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'Calm on-call',
                 canonical: 'Calm on-call',
                 required: false,
                 kind: 'keyword',
+                oneOf: null,
             },
         ])
         expect(vacancy.primaryTech).toBe('Go')
@@ -222,5 +229,49 @@ describe('toVacancy', () => {
             'b2b',
         ])
         expect(vacancy.primaryTech).toBeNull()
+    })
+
+    it('keeps alternative skills as one group and drops a group of one', () => {
+        const { vacancy } = run({
+            skills: [
+                {
+                    name: 'Kafka',
+                    required: true,
+                    kind: 'technology',
+                    oneOf: 'Queue',
+                },
+                {
+                    name: 'RabbitMQ',
+                    required: true,
+                    kind: 'technology',
+                    oneOf: 'queue ',
+                },
+                {
+                    name: 'AWS',
+                    required: true,
+                    kind: 'technology',
+                    oneOf: 'cloud',
+                },
+            ],
+        })
+        expect(
+            vacancy.skills.map(skill => [
+                skill.name,
+                skill.oneOf,
+            ]),
+        ).toEqual([
+            [
+                'Kafka',
+                'queue',
+            ],
+            [
+                'RabbitMQ',
+                'queue',
+            ],
+            [
+                'AWS',
+                null,
+            ],
+        ])
     })
 })
