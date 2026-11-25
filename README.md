@@ -17,16 +17,16 @@ pnpm verify          # lint + typecheck + build + test (Docker, or TEST_DATABASE
 
 ## Environment
 
-| Variable | Default | What |
-| --- | --- | --- |
-| `DATABASE_URL`, `RABBITMQ_URL` | none (secrets) | this service's Postgres, the platform's RabbitMQ |
-| `SOURCES_URL` | `http://tailor-api-sources.prod.svc` | where the raw item of an event is asked |
-| `SOURCES_TOKEN` | none (secret) | the `INTERNAL_API_TOKEN` of tailor-api-sources |
-| `LLM_GATEWAY_URL` | `http://llm-gateway.prod.svc` | the model gateway |
-| `LLM_GATEWAY_KEY` | none (secret) | this service's client key in the gateway |
-| `LLM_PARSE_MODEL`, `LLM_PARSE_EFFORT` | `claude-sonnet-5-5`, `low` | the model that parses and its reasoning effort (`GET /api/v1/models` of the gateway) |
-| `ACCESS_MODE`, `ID_JWKS_URL`, `TOKEN_ISSUER`, `TOKEN_AUDIENCE` | `token`, the platform's | as in tailor-api-profile |
-| `NODE_ENV`, `PORT`, `LOG_LEVEL`, `APP_VERSION`, `METRICS_PORT`, `TRUST_PROXY_HOPS`, `SHUTDOWN_DELAY_MS` | as in nest-starter | `PORT` 4003 locally |
+| Variable                                                                                                | Default                              | What                                                                                 |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `DATABASE_URL`, `RABBITMQ_URL`                                                                          | none (secrets)                       | this service's Postgres, the platform's RabbitMQ                                     |
+| `SOURCES_URL`                                                                                           | `http://tailor-api-sources.prod.svc` | where the raw item of an event is asked                                              |
+| `SOURCES_TOKEN`                                                                                         | none (secret)                        | the `INTERNAL_API_TOKEN` of tailor-api-sources                                       |
+| `LLM_GATEWAY_URL`                                                                                       | `http://llm-gateway.prod.svc`        | the model gateway                                                                    |
+| `LLM_GATEWAY_KEY`                                                                                       | none (secret)                        | this service's client key in the gateway                                             |
+| `LLM_PARSE_MODEL`, `LLM_PARSE_EFFORT`                                                                   | `claude-sonnet-5-5`, `low`           | the model that parses and its reasoning effort (`GET /api/v1/models` of the gateway) |
+| `ACCESS_MODE`, `ID_JWKS_URL`, `TOKEN_ISSUER`, `TOKEN_AUDIENCE`                                          | `token`, the platform's              | as in tailor-api-profile                                                             |
+| `NODE_ENV`, `PORT`, `LOG_LEVEL`, `APP_VERSION`, `METRICS_PORT`, `TRUST_PROXY_HOPS`, `SHUTDOWN_DELAY_MS` | as in nest-starter                   | `PORT` 4003 locally                                                                  |
 
 ## How a vacancy is parsed
 
@@ -45,47 +45,47 @@ The prompt (`src/parse/parse.prompt.ts`, `PARSE_PROMPT_VERSION` 2) is the one of
 
 People's routes need the `tailor` role. The web reaches them through `tailor-api-gateway`.
 
-| Method and path | Response |
-| --- | --- |
-| `GET /api/v1/parses?rawIds=a,b` | the newest parse of each raw item, without results: status, failure code, attempt, requirements kept, quotes not found |
-| `GET /api/v1/parses/:id` | one parse: the vacancy in the single format, the apply form, the report of the code checks, the earlier parses of the same raw item |
-| `POST /api/v1/parses/retry` `{ rawId }` | 202: the newest text parsed once more with today's prompt and model and a new model call; 409 while a parse is under way, 404 for a raw item never seen |
-| `GET /api/v1/dictionary/skills` | every term with the spellings that point at it |
-| `PUT /api/v1/dictionary/skills` `{ name, kind, aliases }` | adds or changes a term; vacancies keep their spelling until parsed again |
-| `GET /api/v1/me`, `GET /health/live`, `GET /health/ready` | ready: 503 without Postgres; RabbitMQ and sources reported, not required |
+| Method and path                                           | Response                                                                                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/parses?rawIds=a,b`                           | the newest parse of each raw item, without results: status, failure code, attempt, requirements kept, quotes not found                                  |
+| `GET /api/v1/parses/:id`                                  | one parse: the vacancy in the single format, the apply form, the report of the code checks, the earlier parses of the same raw item                     |
+| `POST /api/v1/parses/retry` `{ rawId }`                   | 202: the newest text parsed once more with today's prompt and model and a new model call; 409 while a parse is under way, 404 for a raw item never seen |
+| `GET /api/v1/dictionary/skills`                           | every term with the spellings that point at it                                                                                                          |
+| `PUT /api/v1/dictionary/skills` `{ name, kind, aliases }` | adds or changes a term; vacancies keep their spelling until parsed again                                                                                |
+| `GET /api/v1/me`, `GET /health/live`, `GET /health/ready` | ready: 503 without Postgres; RabbitMQ and sources reported, not required                                                                                |
 
 ## Events
 
-| Type | Direction | Payload |
-| --- | --- | --- |
-| `sources.raw.created.v1` | consumed (exchange `tailor-sources.events`) | `{ rawId, revision, sourceId, sourceKind, addedBy, textSha256 }` |
+| Type                       | Direction                                   | Payload                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sources.raw.created.v1`   | consumed (exchange `tailor-sources.events`) | `{ rawId, revision, sourceId, sourceKind, addedBy, textSha256 }`                                                                                                                           |
 | `parser.vacancy.parsed.v1` | published (exchange `tailor-parser.events`) | `{ parseId, rawId, rawRevision, source: { sourceId, sourceKind, addedBy, url, urlKey }, versions: { format, prompt, model }, vacancy, applyForm, quoteCheck: { total, kept, dropped[] } }` |
 
 The vacancy travels whole because the catalog stores it; the format is `src/vacancy/vacancy-format.ts` (a copy lives in the catalog and the gateway: keep them equal).
 
 ## Database
 
-| Table | What |
-| --- | --- |
-| `parses` | one parse of one revision of a raw item, never rewritten once finished: attempt, status, failure code, format and prompt versions, model and effort, the gateway's job id, `reused_from`, the model's answer as it came, the vacancy, the apply form, the report, tokens |
-| `skill_terms` | the dictionary: one row per spelling key (lowercase letters, digits, `+`, `#`) → the name a card shows and its kind. Seeded by `drizzle/0001_seed_skills.sql` (from `src/dictionary/seed.ts`); fixes of the seed are later migrations |
-| `outbox`, `inbox` | the platform's event tables |
+| Table             | What                                                                                                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `parses`          | one parse of one revision of a raw item, never rewritten once finished: attempt, status, failure code, format and prompt versions, model and effort, the gateway's job id, `reused_from`, the model's answer as it came, the vacancy, the apply form, the report, tokens |
+| `skill_terms`     | the dictionary: one row per spelling key (lowercase letters, digits, `+`, `#`) → the name a card shows and its kind. Seeded by `drizzle/0001_seed_skills.sql` (from `src/dictionary/seed.ts`); fixes of the seed are later migrations                                    |
+| `outbox`, `inbox` | the platform's event tables                                                                                                                                                                                                                                              |
 
 ## Time budgets
 
 A dependency that hangs fails the request fast instead of filling the pool (service contract, "Time budgets"):
 
-| Budget                               | Value                      | Where                                                                                               | When exceeded                                                                                           |
-| ------------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Whole request                        | 10 s                       | `RequestTimeoutInterceptor` via `RouteBudgetInterceptor` (`src/request-budget.ts`)                  | 504 `TIMEOUT`; `http_server_request_timeouts_total`                                                     |
-| SQL statement                        | 5 s                        | `statement_timeout`, a startup parameter of every pool connection (`DATABASE_TIMEOUTS`)             | 503 `UNAVAILABLE`                                                                                       |
-| Waiting for a lock                   | 2 s                        | `lock_timeout` (row and table locks, e.g. a migration's `ALTER TABLE`)                              | 503 `UNAVAILABLE`                                                                                       |
-| Transaction idle without a statement | 10 s                       | `idle_in_transaction_session_timeout`: the server ends a leaked transaction                         | the connection is closed and replaced                                                                   |
-| Waiting for a pool connection        | 2 s                        | `connectionTimeoutMillis`; the pool is bounded by `DATABASE_POOL_MAX` (10)                          | 503 `UNAVAILABLE` ("Database is busy")                                                                  |
-| One request to the gateway or sources | 8 s | `LLM_REQUEST_TIMEOUT_MS`, `SOURCES_TIMEOUT_MS` | the job goes back to the queue |
-| Waiting for the model | 9 min per run of the job, 5 retries | `WAIT_MS` (`src/parse/parse.job.ts`); the gateway allows a call 16 min | the parse fails `llm_timeout` after the last |
-| Request body                         | 1 MiB                      | the JSON and urlencoded body parsers (`BODY_LIMIT` in `src/app.setup.ts`), also chunked             | 413 `PAYLOAD_TOO_LARGE`                                                                                 |
-| Migration waiting for a lock         | 1 s per run, up to 10 runs | `lock_timeout` of the migration connection (`MIGRATION_LOCKS` in `src/common/database/database.ts`) | the run is rolled back and repeated after 1–10 s; after about 1 min the Job fails and the rollout stops |
+| Budget                                | Value                               | Where                                                                                               | When exceeded                                                                                           |
+| ------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Whole request                         | 10 s                                | `RequestTimeoutInterceptor` via `RouteBudgetInterceptor` (`src/request-budget.ts`)                  | 504 `TIMEOUT`; `http_server_request_timeouts_total`                                                     |
+| SQL statement                         | 5 s                                 | `statement_timeout`, a startup parameter of every pool connection (`DATABASE_TIMEOUTS`)             | 503 `UNAVAILABLE`                                                                                       |
+| Waiting for a lock                    | 2 s                                 | `lock_timeout` (row and table locks, e.g. a migration's `ALTER TABLE`)                              | 503 `UNAVAILABLE`                                                                                       |
+| Transaction idle without a statement  | 10 s                                | `idle_in_transaction_session_timeout`: the server ends a leaked transaction                         | the connection is closed and replaced                                                                   |
+| Waiting for a pool connection         | 2 s                                 | `connectionTimeoutMillis`; the pool is bounded by `DATABASE_POOL_MAX` (10)                          | 503 `UNAVAILABLE` ("Database is busy")                                                                  |
+| One request to the gateway or sources | 8 s                                 | `LLM_REQUEST_TIMEOUT_MS`, `SOURCES_TIMEOUT_MS`                                                      | the job goes back to the queue                                                                          |
+| Waiting for the model                 | 9 min per run of the job, 5 retries | `WAIT_MS` (`src/parse/parse.job.ts`); the gateway allows a call 16 min                              | the parse fails `llm_timeout` after the last                                                            |
+| Request body                          | 1 MiB                               | the JSON and urlencoded body parsers (`BODY_LIMIT` in `src/app.setup.ts`), also chunked             | 413 `PAYLOAD_TOO_LARGE`                                                                                 |
+| Migration waiting for a lock          | 1 s per run, up to 10 runs          | `lock_timeout` of the migration connection (`MIGRATION_LOCKS` in `src/common/database/database.ts`) | the run is rolled back and repeated after 1–10 s; after about 1 min the Job fails and the rollout stops |
 
 503s from Postgres are logged with the reason only (never the SQL) and counted in `http_server_database_failures_total{reason}`; `db_pool_connections{state=total|idle|waiting}` shows the pool. Postgres also has a 6 s client reply deadline: a connection whose server never replies is closed and removed from the pool.
 
