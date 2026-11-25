@@ -71,7 +71,7 @@ describe('the seed', () => {
         expect(clashes).toEqual([])
     })
 
-    it('is what the migration inserts', () => {
+    it('is what the first migration inserts; later fixes are their own migrations', () => {
         const migration = readFileSync(new URL('../../drizzle/0001_seed_skills.sql', import.meta.url), 'utf8')
         expect(migration).toBe(seedSql())
     })

@@ -430,6 +430,7 @@ const keywords: [
     [
         'APIs',
         'API',
+        // Frozen with 0001_seed_skills; 0002_api_design_apart makes it a term of its own.
         'API design',
     ],
     [
@@ -527,7 +528,8 @@ const terms = (
 
 /**
  * The dictionary a new database starts with (the migration `0001_seed_skills`
- * is generated from it; later changes go through `PUT /dictionary/skills`).
+ * is generated from it, so this list is frozen; a fix of the seed is a later
+ * migration, a person's change goes through `PUT /dictionary/skills`).
  * Spellings from the old skill rows (D-118) plus what vacancies usually name.
  */
 export const SEED_TERMS: SeedTerm[] = [
