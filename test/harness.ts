@@ -11,6 +11,7 @@ import { Metrics } from '../src/common/metrics/metrics.js'
 import { env } from '../src/config/env.js'
 import type { Db } from '../src/db/types.js'
 import { PARSER_PRODUCER } from '../src/parse/parser.events.js'
+import { rawCreatedQueue } from '../src/parse/raw-created.consumer.js'
 import { connectBus } from './bus.js'
 import { AUDIENCE, ISSUER, startIdentity } from './identity.js'
 import { LLM_TEST_KEY, SOURCES_TEST_TOKEN, startLlmGateway, startSources } from './stand-ins.js'
@@ -34,6 +35,9 @@ export async function startApp(overrides: Record<string, string | undefined> = {
     const sources = await startSources()
     const llm = await startLlmGateway()
     const bus = await connectBus(inject('rabbitmqUrl'))
+    await bus.purge([
+        rawCreatedQueue.name,
+    ])
     const events = await bus.listen(PARSER_PRODUCER)
     Object.assign(process.env, {
         NODE_ENV: 'test',
