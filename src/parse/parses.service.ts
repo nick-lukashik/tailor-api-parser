@@ -59,6 +59,42 @@ export class ParsesService {
     }
 
     /**
+     * Parses again, in one go, every raw item whose newest parse was made by an
+     * older prompt or format: a new attempt each, that takes an earlier answer
+     * of the same prompt and model when there is one (no model call), else asks
+     * the model. Up to `limit` items per call.
+     */
+    async reparseOutdated(limit: number) {
+        const outdated = await this.repository.outdated(PARSE_PROMPT_VERSION, VACANCY_FORMAT_VERSION, limit)
+        const queued = await this.db.transaction(async tx => {
+            const rows: ParseRow[] = []
+            for (const latest of outdated) {
+                const parse = await this.repository.insert(tx, {
+                    id: uuidv7(),
+                    rawId: latest.rawId,
+                    rawRevision: latest.rawRevision,
+                    attempt: latest.attempt + 1,
+                    textSha256: latest.textSha256,
+                    source: latest.source,
+                    status: 'queued',
+                    formatVersion: VACANCY_FORMAT_VERSION,
+                    promptVersion: PARSE_PROMPT_VERSION,
+                    model: latest.model,
+                    effort: latest.effort,
+                    allowReuse: true,
+                })
+                await this.job.request(tx, parse.id)
+                rows.push(parse)
+            }
+            return rows
+        })
+        return {
+            queued: queued.length,
+            items: queued.map(toParse),
+        }
+    }
+
+    /**
      * Parses the newest revision of a raw item once more, with today's prompt
      * and model and a new model call. Not while a parse of it is under way.
      */

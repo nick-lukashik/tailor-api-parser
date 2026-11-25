@@ -91,7 +91,7 @@ describe('toVacancy', () => {
     it('makes a vacancy of the single format', () => {
         const { vacancy } = run()
         expect(vacancySchema.safeParse(vacancy).success).toBe(true)
-        expect(vacancy.formatVersion).toBe(1)
+        expect(vacancy.formatVersion).toBe(2)
         expect(vacancy.promptVersion).toBe(2)
     })
 
@@ -135,7 +135,7 @@ describe('toVacancy', () => {
         ])
     })
 
-    it('spells skills by the dictionary, merges spellings and lets the dictionary decide the kind', () => {
+    it("keeps the posting's spelling, adds the dictionary's name, merges spellings and lets the dictionary decide the kind", () => {
         const { vacancy, report } = run({
             skills: [
                 {
@@ -163,17 +163,20 @@ describe('toVacancy', () => {
         })
         expect(vacancy.skills).toEqual([
             {
-                name: 'React',
+                name: 'ReactJS',
+                canonical: 'React',
                 required: true,
                 kind: 'technology',
             },
             {
                 name: 'Braintrust',
+                canonical: 'Braintrust',
                 required: false,
                 kind: 'technology',
             },
             {
                 name: 'Calm on-call',
+                canonical: 'Calm on-call',
                 required: false,
                 kind: 'keyword',
             },
@@ -194,7 +197,7 @@ describe('toVacancy', () => {
             ],
             rekinded: [
                 {
-                    name: 'React',
+                    name: 'ReactJS',
                     from: 'keyword',
                     to: 'technology',
                 },

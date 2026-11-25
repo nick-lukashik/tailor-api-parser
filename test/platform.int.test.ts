@@ -50,6 +50,7 @@ describe('health, OpenAPI, metrics', () => {
             '/api/v1/dictionary/skills',
             '/api/v1/me',
             '/api/v1/parses',
+            '/api/v1/parses/reparse-outdated',
             '/api/v1/parses/retry',
             '/api/v1/parses/{id}',
         ])

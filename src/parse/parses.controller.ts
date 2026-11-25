@@ -12,7 +12,10 @@ import {
     parseListSchema,
     parseSchema,
     putSkillTermSchema,
+    type Reparse,
     type RetryParse,
+    reparseResultSchema,
+    reparseSchema,
     retryParseSchema,
     skillTermListSchema,
     skillTermSchema,
@@ -61,6 +64,26 @@ export class ParsesController {
         body: RetryParse,
     ) {
         return this.parses.retry(body.rawId)
+    }
+
+    @Post('reparse-outdated')
+    @HttpCode(HttpStatus.ACCEPTED)
+    @ApiOperation({
+        summary: 'Parse again every raw item whose newest parse is of an older prompt or format',
+        description:
+            'A new attempt each. An earlier answer of the same text, prompt and model is taken without a model call, so a change of the format alone costs nothing. Up to `limit` items per call; call again until `queued` is 0.',
+    })
+    @ApiAcceptedResponse({
+        standardSchema: reparseResultSchema,
+    })
+    @ApiErrors(400, 401, 403)
+    reparse(
+        @Body({
+            schema: reparseSchema,
+        })
+        body: Reparse,
+    ) {
+        return this.parses.reparseOutdated(body.limit)
     }
 
     @Get(':id')
