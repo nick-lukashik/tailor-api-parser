@@ -121,6 +121,13 @@ Base `node:26.13.1-trixie-slim`, stages `deps` → `build` and `prod-deps` → `
 
 ## Deploy
 
-Kind **api**, `components/internal` (no route: only the gateway calls it). It calls tailor-api-sources and llm-gateway, so its pods carry `nick-lukashik.com/api-client: "true"` and both list it as a caller; the gateway needs a client entry for it (`node scripts/client-key.mjs tailor-api-parser '<model>'` in llm-gateway). Secrets `DATABASE_URL`, `RABBITMQ_URL`, `SOURCES_TOKEN`, `LLM_GATEWAY_KEY` in `tailor-api-parser-secrets`. Migrations as the Sync-hook Job `node dist/db/migrate.js`.
+As every api of the platform ([service runtime contract](https://github.com/nick-lukashik/.github/blob/master/docs/service-contract.md), kind **api**): `apps/tailor-api-parser/prod` in gitops with `components/service`, `components/api` and `components/internal`: no route. Two pods (`maxReplicas: 2`, D-128).
+
+- Image: `build.yml@v1.1.0` with `github-packages: true` (`@nick-lukashik/auth`), `ghcr.io/nick-lukashik/tailor-api-parser`, deployed by digest; the deploy PR updates the digest.
+- Callers listed in its folder (NetworkPolicy): `tailor-api-gateway`. It calls `tailor-api-sources`, `llm-gateway` and `id-api` (JWKS): each of those lists it.
+- ConfigMap `tailor-api-parser-config`: `LOG_LEVEL`, `DATABASE_POOL_MAX=3` (pg-boss adds 4), `SOURCES_URL`, `LLM_GATEWAY_URL`, `LLM_PARSE_MODEL`, `LLM_PARSE_EFFORT`. Everything else has its production value as the default; `ACCESS_MODE` stays `token`.
+- SealedSecret `tailor-api-parser-secrets`: `DATABASE_URL`, `RABBITMQ_URL`, `SOURCES_TOKEN`, `LLM_GATEWAY_KEY` (its SHA-256 in `LLM_CLIENTS` of llm-gateway; `scripts/client-key.mjs` there). Sealed by the owner with `scripts/seal-tailor-v1.sh` of infra.
+- Data: database and role `tailor_parser`; RabbitMQ user `tailor-api-parser`, exchange `tailor-parser.events`, queue `tailor-api-parser.raw-created`.
+- Migrations: the Sync-hook Job `node dist/db/migrate.js` (wave 0) before the Deployment; the rules of a migration are in "Migrations".
 
 Conventions for agents and people: `AGENTS.md`; library rules: `.claude/rules/`.
