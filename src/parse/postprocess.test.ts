@@ -84,7 +84,7 @@ describe('toVacancy', () => {
     const run = (overrides = {}) =>
         toVacancy(modelAnswer(overrides), {
             rawText: POSTING,
-            promptVersion: 2,
+            promptVersion: 3,
             dictionary,
         })
 
@@ -92,7 +92,7 @@ describe('toVacancy', () => {
         const { vacancy } = run()
         expect(vacancySchema.safeParse(vacancy).success).toBe(true)
         expect(vacancy.formatVersion).toBe(2)
-        expect(vacancy.promptVersion).toBe(2)
+        expect(vacancy.promptVersion).toBe(3)
     })
 
     it('counts aiRequirements from the requirements that were kept', () => {

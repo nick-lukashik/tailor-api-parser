@@ -117,7 +117,7 @@ describe('raw items into vacancies', () => {
         const { vacancy, report, applyForm } = detail
         expect(vacancy).toMatchObject({
             formatVersion: 2,
-            promptVersion: 2,
+            promptVersion: 3,
             title: 'Senior Full-Stack Engineer',
             role: 'fullstack',
             primaryTech: 'TypeScript',
@@ -224,7 +224,7 @@ describe('raw items into vacancies', () => {
                 },
                 versions: {
                     format: 2,
-                    prompt: 2,
+                    prompt: 3,
                     model: 'test-model',
                 },
                 vacancy: {
