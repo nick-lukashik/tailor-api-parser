@@ -11,6 +11,7 @@ import {
     parseDetailSchema,
     parseListQuerySchema,
     parseListSchema,
+    parserVersionsSchema,
     parseSchema,
     putSkillTermSchema,
     type Reparse,
@@ -152,7 +153,46 @@ export class DictionaryController {
 @Controller('internal')
 @Internal()
 export class InternalDictionaryController {
-    constructor(private readonly dictionary: DictionaryService) {}
+    constructor(
+        private readonly dictionary: DictionaryService,
+        private readonly parses: ParsesService,
+    ) {}
+
+    @Get('versions')
+    @ApiOperation({
+        summary: 'The prompt and format versions a parse made now records (D-175), for tailor-api-catalog',
+    })
+    @ApiOkResponse({
+        standardSchema: parserVersionsSchema,
+    })
+    @ApiErrors(401)
+    versions() {
+        return this.parses.versions()
+    }
+
+    @Post('vacancies/:id/reparse')
+    @HttpCode(HttpStatus.ACCEPTED)
+    @ApiOperation({
+        summary:
+            "Parse the vacancy's raw item again with the current prompt and format (D-175), for tailor-api-gateway",
+        description:
+            "The raw item is the one the catalog's card names. An earlier answer of the same text and versions is taken without a model call. 409 while a parse is under way; 404 for a vacancy the catalog does not have.",
+    })
+    @ApiAcceptedResponse({
+        standardSchema: parseSchema,
+    })
+    @ApiErrors(401, 404, 409)
+    reparse(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                exceptionFactory: () => notFound('Vacancy'),
+            }),
+        )
+        id: string,
+    ) {
+        return this.parses.reparseVacancy(id)
+    }
 
     @Get('skill-families')
     @ApiOperation({

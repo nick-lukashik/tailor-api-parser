@@ -38,6 +38,11 @@ export const internalConfig = registerAs('internal', () => ({
     token: env().INTERNAL_API_TOKEN,
 }))
 
+export const catalogConfig = registerAs('catalog', () => ({
+    url: base(env().CATALOG_URL),
+    token: env().CATALOG_TOKEN,
+}))
+
 export const sourcesConfig = registerAs('sources', () => ({
     url: base(env().SOURCES_URL),
     token: env().SOURCES_TOKEN,

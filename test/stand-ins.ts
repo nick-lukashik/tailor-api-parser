@@ -79,6 +79,43 @@ export async function startSources() {
     }
 }
 
+export const CATALOG_TEST_TOKEN = 'test-catalog-token-0123456789abcdef'
+
+/** A stand-in for tailor-api-catalog's internal card: `put(vacancyId, rawId)` says which raw item a vacancy came from. */
+export async function startCatalog() {
+    const vacancies = new Map<string, string>()
+    const server = createServer((request, response) => {
+        response.setHeader('content-type', 'application/json')
+        if (request.headers.authorization !== `Bearer ${CATALOG_TEST_TOKEN}`) {
+            response.statusCode = 401
+            response.end('{}')
+            return
+        }
+        const id = /^\/api\/v1\/internal\/vacancies\/([^/?]+)$/.exec(request.url ?? '')?.[1]
+        const rawId = id ? vacancies.get(id) : undefined
+        if (!id || !rawId) {
+            response.statusCode = 404
+            response.end('{}')
+            return
+        }
+        response.end(
+            JSON.stringify({
+                vacancy: {
+                    id,
+                },
+                source: {
+                    rawId,
+                },
+            }),
+        )
+    })
+    return listen(server).then(url => ({
+        url,
+        put: (vacancyId: string, rawId: string) => vacancies.set(vacancyId, rawId),
+        close: () => close(server),
+    }))
+}
+
 export const LLM_TEST_KEY = 'test-llm-key-0123456789abcdef-0123456789'
 
 type ChatRequest = {

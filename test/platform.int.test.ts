@@ -56,6 +56,8 @@ describe('health, OpenAPI, metrics', () => {
         expect(Object.keys(res.body.paths).sort()).toEqual([
             '/api/v1/dictionary/skills',
             '/api/v1/internal/skill-families',
+            '/api/v1/internal/vacancies/{id}/reparse',
+            '/api/v1/internal/versions',
             '/api/v1/me',
             '/api/v1/parses',
             '/api/v1/parses/reparse-outdated',

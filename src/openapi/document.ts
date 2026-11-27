@@ -24,6 +24,7 @@ const PLACEHOLDERS = {
     DATABASE_URL: 'postgres://openapi:openapi@127.0.0.1:1/openapi',
     RABBITMQ_URL: 'amqp://openapi:openapi@127.0.0.1:1',
     SOURCES_TOKEN: 'openapi-placeholder-token-0123456789abcdef',
+    CATALOG_TOKEN: 'openapi-placeholder-token-0123456789abcdef',
     INTERNAL_API_TOKEN: 'openapi-placeholder-token-0123456789abcdef',
     LLM_GATEWAY_KEY: 'openapi-placeholder-token-0123456789abcdef',
 }

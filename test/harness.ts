@@ -14,7 +14,14 @@ import { PARSER_PRODUCER } from '../src/parse/parser.events.js'
 import { rawCreatedQueue } from '../src/parse/raw-created.consumer.js'
 import { connectBus } from './bus.js'
 import { AUDIENCE, ISSUER, startIdentity } from './identity.js'
-import { LLM_TEST_KEY, SOURCES_TEST_TOKEN, startLlmGateway, startSources } from './stand-ins.js'
+import {
+    CATALOG_TEST_TOKEN,
+    LLM_TEST_KEY,
+    SOURCES_TEST_TOKEN,
+    startCatalog,
+    startLlmGateway,
+    startSources,
+} from './stand-ins.js'
 
 /** The service token of `/api/v1/internal/*` in tests. */
 export const INTERNAL_TOKEN = 'test-internal-token-0123456789abcdef'
@@ -36,6 +43,7 @@ export type TestApp = Awaited<ReturnType<typeof startApp>>
 export async function startApp(overrides: Record<string, string | undefined> = {}) {
     const identity = await startIdentity()
     const sources = await startSources()
+    const catalog = await startCatalog()
     const llm = await startLlmGateway()
     const bus = await connectBus(inject('rabbitmqUrl'))
     await bus.purge([
@@ -55,6 +63,8 @@ export async function startApp(overrides: Record<string, string | undefined> = {
         TOKEN_AUDIENCE: AUDIENCE,
         SOURCES_URL: sources.url,
         SOURCES_TOKEN: SOURCES_TEST_TOKEN,
+        CATALOG_URL: catalog.url,
+        CATALOG_TOKEN: CATALOG_TEST_TOKEN,
         INTERNAL_API_TOKEN: INTERNAL_TOKEN,
         LLM_GATEWAY_URL: llm.url,
         LLM_GATEWAY_KEY: LLM_TEST_KEY,
@@ -104,6 +114,7 @@ export async function startApp(overrides: Record<string, string | undefined> = {
         db,
         identity,
         sources,
+        catalog,
         llm,
         bus,
         events,
@@ -141,6 +152,7 @@ export async function startApp(overrides: Record<string, string | undefined> = {
             await bus.close()
             await identity.close()
             await sources.close()
+            await catalog.close()
             await llm.close()
         },
     }

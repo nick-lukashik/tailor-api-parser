@@ -195,3 +195,13 @@ export const reparseResultSchema = z
     .meta({
         id: 'ReparseResult',
     })
+
+/** `GET /internal/versions`: what a parse made now records (D-175); an older one is stale. */
+export const parserVersionsSchema = z
+    .object({
+        promptVersion: z.number().int(),
+        formatVersion: z.number().int(),
+    })
+    .meta({
+        id: 'ParserVersions',
+    })

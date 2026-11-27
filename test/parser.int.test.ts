@@ -541,4 +541,41 @@ describe('raw items into vacancies', () => {
             ]),
         )
     })
+
+    it('says its versions, and parses a vacancy again on request only, through the catalog’s raw item (D-175)', async () => {
+        expect((await t.http().get('/api/v1/internal/versions')).status).toBe(401)
+        const versions = await t.internal().get('/api/v1/internal/versions')
+        expect(versions.body).toEqual({
+            promptVersion: 4,
+            formatVersion: 4,
+        })
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        const { raw } = await announce(
+            rawItem(uuidv7(), {
+                text: `${POSTING}\nParsed again on request.`,
+            }),
+        )
+        const first = await finished(raw.id)
+        await t.db.execute(sql`update parses set prompt_version = 3 where id = ${first.id}`)
+        const vacancyId = uuidv7()
+        t.catalog.put(vacancyId, raw.id)
+        const calls = t.llm.requests.length
+        const res = await t.internal().post(`/api/v1/internal/vacancies/${vacancyId}/reparse`)
+        expect(res.status).toBe(202)
+        expect(res.body).toMatchObject({
+            rawId: raw.id,
+            attempt: 2,
+            promptVersion: 4,
+            formatVersion: 4,
+        })
+        // Under way: a second request is refused.
+        expect((await t.internal().post(`/api/v1/internal/vacancies/${vacancyId}/reparse`)).status).toBe(409)
+        const again = await finished(raw.id, 2)
+        expect(again.status).toBe('succeeded')
+        // The text was parsed with the same model before, but by prompt 3: the model is asked again.
+        expect(t.llm.requests.length).toBe(calls + 1)
+        expect((await t.internal().post(`/api/v1/internal/vacancies/${uuidv7()}/reparse`)).status).toBe(404)
+    })
 })

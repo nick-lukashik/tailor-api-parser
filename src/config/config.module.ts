@@ -1,6 +1,15 @@
 import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
-import { accessConfig, appConfig, dbConfig, internalConfig, llmConfig, rabbitConfig, sourcesConfig } from './config.js'
+import {
+    accessConfig,
+    appConfig,
+    catalogConfig,
+    dbConfig,
+    internalConfig,
+    llmConfig,
+    rabbitConfig,
+    sourcesConfig,
+} from './config.js'
 import { envSchema } from './env.js'
 
 /**
@@ -24,6 +33,7 @@ import { envSchema } from './env.js'
                 sourcesConfig,
                 llmConfig,
                 internalConfig,
+                catalogConfig,
             ],
         }),
     ],
