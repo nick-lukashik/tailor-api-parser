@@ -74,7 +74,7 @@ export const parses = pgTable(
 /**
  * The dictionary of skill spellings: one row per spelling (`key`: lowercase,
  * letters, digits, `+`, `#`), pointing at the name a card shows and at what
- * the skill is. The spellings of one skill share `name`.
+ * the skill is and the family it belongs to. The spellings of one skill share `name`.
  */
 export const skillTerms = pgTable(
     'skill_terms',
@@ -82,6 +82,8 @@ export const skillTerms = pgTable(
         key: text('key').primaryKey(),
         name: text('name').notNull(),
         kind: text('kind').notNull(),
+        /** The family of technologies doing the same job (`message-broker`), D-164; null for none. */
+        family: text('family'),
         updatedAt: at('updated_at').notNull().defaultNow(),
     },
     t => [

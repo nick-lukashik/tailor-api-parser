@@ -123,6 +123,7 @@ function normalizeSkills(
             required: skill.required,
             kind,
             oneOf: groupLabel(skill.oneOf),
+            family: term?.family ?? null,
         })
     }
     // A group of one is no choice: that skill is asked by itself.
@@ -152,7 +153,8 @@ const groupLabel = (label: string | null): string | null =>
  * The model's answer into the vacancy of the single format: requirements whose
  * quote is not in the text are dropped, ids are made unique, skills, the
  * requirements' technologies and the primary technology get the dictionary's
- * spelling (and skills its kind), tags are lowercased, and `aiRequirements`
+ * spelling (and skills their kind and family, requirements the families of
+ * their technologies), tags are lowercased, and `aiRequirements`
  * is counted from the kept requirements.
  */
 export function toVacancy(
@@ -183,6 +185,20 @@ export function toVacancy(
             technologies: unique(item.technologies),
         }
     })
+    const withFamilies = requirementItems.map(item => ({
+        ...item,
+        families: item.technologies.flatMap(technology => {
+            const family = dictionary.find(technology)?.family
+            return family
+                ? [
+                      {
+                          technology,
+                          family,
+                      },
+                  ]
+                : []
+        }),
+    }))
     const skillsReport: ParseReport['skills'] = {
         total: answer.skills.length,
         kept: 0,
@@ -199,7 +215,7 @@ export function toVacancy(
             promptVersion: input.promptVersion,
             ...answer,
             primaryTech: answer.primaryTech?.trim() ? dictionary.spell(answer.primaryTech) : null,
-            requirementItems,
+            requirementItems: withFamilies,
             skills,
             requirements: unique(answer.requirements),
             responsibilities: unique(answer.responsibilities),

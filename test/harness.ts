@@ -16,6 +16,9 @@ import { connectBus } from './bus.js'
 import { AUDIENCE, ISSUER, startIdentity } from './identity.js'
 import { LLM_TEST_KEY, SOURCES_TEST_TOKEN, startLlmGateway, startSources } from './stand-ins.js'
 
+/** The service token of `/api/v1/internal/*` in tests. */
+export const INTERNAL_TOKEN = 'test-internal-token-0123456789abcdef'
+
 /** The person every test acts as unless it says otherwise. */
 export const OWNER = '019a5f00-0000-7000-8000-00000000a001'
 
@@ -52,6 +55,7 @@ export async function startApp(overrides: Record<string, string | undefined> = {
         TOKEN_AUDIENCE: AUDIENCE,
         SOURCES_URL: sources.url,
         SOURCES_TOKEN: SOURCES_TEST_TOKEN,
+        INTERNAL_API_TOKEN: INTERNAL_TOKEN,
         LLM_GATEWAY_URL: llm.url,
         LLM_GATEWAY_KEY: LLM_TEST_KEY,
         LLM_PARSE_MODEL: 'test-model',
@@ -104,6 +108,11 @@ export async function startApp(overrides: Record<string, string | undefined> = {
         bus,
         events,
         http,
+        /** Requests with the service token of `/api/v1/internal/*`. */
+        internal: () => ({
+            get: (path: string) => http().get(path).set('authorization', `Bearer ${INTERNAL_TOKEN}`),
+            post: (path: string) => http().post(path).set('authorization', `Bearer ${INTERNAL_TOKEN}`),
+        }),
         /** Requests with the access token of `userId` (the owner by default), with the `tailor` role unless `roles` says otherwise. */
         as: async (
             userId = OWNER,

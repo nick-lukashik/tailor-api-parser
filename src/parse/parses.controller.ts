@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common'
 import { ApiAcceptedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
+import { Internal } from '@nick-lukashik/auth/nest'
 import { TailorAccess } from '../access/access.guard.js'
 import { notFound } from '../common/http/app-error.js'
 import { ApiErrors } from '../common/openapi/openapi.js'
@@ -17,6 +18,7 @@ import {
     reparseResultSchema,
     reparseSchema,
     retryParseSchema,
+    skillFamiliesSchema,
     skillTermListSchema,
     skillTermSchema,
 } from './parses.schemas.js'
@@ -142,5 +144,25 @@ export class DictionaryController {
         body: PutSkillTerm,
     ) {
         return this.dictionary.put(body)
+    }
+}
+
+/** For other Tailor services, with the service token. */
+@ApiTags('internal')
+@Controller('internal')
+@Internal()
+export class InternalDictionaryController {
+    constructor(private readonly dictionary: DictionaryService) {}
+
+    @Get('skill-families')
+    @ApiOperation({
+        summary: 'Every family of technologies doing the same job, with its terms (D-164), for tailor-api-generator',
+    })
+    @ApiOkResponse({
+        standardSchema: skillFamiliesSchema,
+    })
+    @ApiErrors(401)
+    families() {
+        return this.dictionary.families()
     }
 }

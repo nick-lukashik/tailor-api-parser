@@ -20,10 +20,10 @@
 - `src/common/`: infrastructure without business logic, from `nest-example`: `http`, `database`, `health`, `metrics`, `logging`, `openapi`, `context`, `messaging` (outbox, inbox, relay, consumers), `jobs` (pg-boss). `ids.ts`: UUID v7 made in code, so nothing needs PostgreSQL 18. Change shared code in `nest-example` first, then copy it here.
 - `src/request-budget.ts`, `src/access/`: copied from `tailor-api-profile` (the per-route budget; `@TailorAccess()`, the open mode, `GET /me`).
 - `src/db/`: Drizzle schema, types, `migrate.ts`; `drizzle/`: SQL migrations and `meta/` (generated).
-- `src/vacancy/`: the contract. `vacancy-format.ts` (`modelVacancySchema`: what the model fills; `vacancySchema`: the format v3 (skills carry `name` as written, `canonical` and the `oneOf` group) with `formatVersion`, `promptVersion`, `aiRequirements`), `apply-form.ts`. Copies live in tailor-api-catalog and tailor-api-gateway: change all three together.
+- `src/vacancy/`: the contract. `vacancy-format.ts` (`modelVacancySchema`: what the model fills; `vacancySchema`: the format v4 (skills carry `name` as written, `canonical`, the `oneOf` group and the `family`; requirements the `families` of their technologies) with `formatVersion`, `promptVersion`, `aiRequirements`), `apply-form.ts`. Copies live in tailor-api-catalog and tailor-api-gateway: change all three together.
 - `src/parse/`: `parse.prompt.ts` (the prompt and its version), `postprocess.ts` (the code checks, pure), `raw-created.consumer.ts`, `parse.job.ts`, `parses.repository.ts`, `parses.service.ts`, `parses.controller.ts` (parses and the dictionary), `parser.events.ts`.
 - `src/apply/`: `extract.ts` (the apply form from the reader's documents), `html.ts` (form fields of plain HTML).
-- `src/dictionary/`: `seed.ts` (frozen with `0001_seed_skills`), `seed-sql.ts`, `dictionary.ts` (lookup), `dictionary.service.ts` (cached 60 s per pod).
+- `src/dictionary/`: `seed.ts` (frozen with `0001_seed_skills`), `seed-sql.ts`, `families.ts` and `families-sql.ts` (frozen with `0004_seed_skill_families`, D-164), `dictionary.ts` (lookup), `dictionary.service.ts` (cached 60 s per pod).
 - `src/llm/`: the gateway's jobs client and the reading of its answers and errors. `src/sources-client/`: `GET /internal/raw/:id` of sources.
 - `test/`: integration tests; `stand-ins.ts` (sources and the gateway's jobs), `fixtures/` (an invented posting and a model answer), `bus.ts`.
 

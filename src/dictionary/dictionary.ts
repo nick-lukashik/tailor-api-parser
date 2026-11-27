@@ -4,6 +4,8 @@ import { skillKey } from './skill-key.js'
 export type Term = {
     name: string
     kind: SkillKind
+    /** The family of technologies doing the same job (D-164), or null. */
+    family: string | null
 }
 
 /** The dictionary in memory: every spelling's key to its term. */
@@ -15,12 +17,14 @@ export class SkillDictionary {
             key: string
             name: string
             kind: string
+            family?: string | null
         }[],
     ) {
         for (const row of rows)
             this.byKey.set(row.key, {
                 name: row.name,
                 kind: row.kind === 'keyword' ? 'keyword' : 'technology',
+                family: row.family ?? null,
             })
     }
 
@@ -36,6 +40,30 @@ export class SkillDictionary {
 
     get size(): number {
         return this.byKey.size
+    }
+
+    /** Every family with the names of its terms, by id. */
+    families(): {
+        id: string
+        terms: string[]
+    }[] {
+        const byFamily = new Map<string, Set<string>>()
+        for (const term of this.byKey.values()) {
+            if (!term.family) continue
+            const names = byFamily.get(term.family) ?? new Set<string>()
+            names.add(term.name)
+            byFamily.set(term.family, names)
+        }
+        return [
+            ...byFamily.entries(),
+        ]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([id, names]) => ({
+                id,
+                terms: [
+                    ...names,
+                ].sort((a, b) => a.localeCompare(b)),
+            }))
     }
 }
 

@@ -5,7 +5,7 @@ import { DictionaryService } from '../dictionary/dictionary.service.js'
 import { LlmGatewayClient } from '../llm/llm-gateway.client.js'
 import { SourcesClient } from '../sources-client/sources.client.js'
 import { ParseJob } from './parse.job.js'
-import { DictionaryController, ParsesController } from './parses.controller.js'
+import { DictionaryController, InternalDictionaryController, ParsesController } from './parses.controller.js'
 import { ParsesRepository } from './parses.repository.js'
 import { ParsesService } from './parses.service.js'
 import { RawCreatedConsumer } from './raw-created.consumer.js'
@@ -15,6 +15,7 @@ import { RawCreatedConsumer } from './raw-created.consumer.js'
     controllers: [
         ParsesController,
         DictionaryController,
+        InternalDictionaryController,
     ],
     providers: [
         DictionaryRepository,
