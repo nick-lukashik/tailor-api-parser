@@ -5,8 +5,22 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1793674885356,
+      "when": 1795540075553,
       "tag": "0000_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795540076461,
+      "tag": "0001_seed_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795595042453,
+      "tag": "0002_api_design_apart",
       "breakpoints": true
     }
   ]

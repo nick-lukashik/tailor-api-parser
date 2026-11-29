@@ -1,0 +1,451 @@
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { uuidv7 } from '../src/common/ids.js'
+import { rawCreatedV1 } from '../src/parse/parser.events.js'
+import { modelAnswer, POSTING, rawItem, sha256 } from './fixtures/vacancy.js'
+import { greenhouseJob } from './fixtures/vacancy-sites.js'
+import { eventually, OWNER, startApp, type TestApp } from './harness.js'
+
+describe('raw items into vacancies', () => {
+    let t: TestApp
+
+    beforeAll(async () => {
+        t = await startApp()
+    })
+    afterAll(async () => {
+        await t?.close()
+    })
+    beforeEach(() => {
+        t.llm.reset()
+    })
+
+    /** A raw item at the stand-in for sources and its `raw.created` event on the bus. */
+    const announce = async (raw = rawItem(uuidv7())) => {
+        t.sources.put(raw)
+        const event = rawCreatedV1.create({
+            aggregateId: raw.id,
+            payload: {
+                rawId: raw.id,
+                revision: raw.revision,
+                sourceId: '019a5f00-0000-7000-8000-0000000000c1',
+                sourceKind: 'manual',
+                addedBy: OWNER,
+                textSha256: raw.textSha256 ?? '',
+            },
+        })
+        await t.bus.publish(event)
+        return {
+            raw,
+            event,
+        }
+    }
+    const latest = async (rawId: string) => {
+        const res = await (await t.as()).get(`/api/v1/parses?rawIds=${rawId}`)
+        expect(res.status).toBe(200)
+        return res.body.items[0] as
+            | {
+                  id: string
+                  status: string
+                  failureCode: string | null
+                  attempt: number
+                  reusedFrom: string | null
+                  requirements: number | null
+                  quotesNotFound: number | null
+              }
+            | undefined
+    }
+    const finished = (rawId: string, attempt = 1) =>
+        eventually(async () => {
+            const parse = await latest(rawId)
+            return parse
+                && parse.attempt === attempt
+                && [
+                    'succeeded',
+                    'failed',
+                ].includes(parse.status)
+                ? parse
+                : undefined
+        })
+
+    it('parses a raw item with one model call, checks it by code and announces the vacancy', async () => {
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        const { raw } = await announce(
+            rawItem(uuidv7(), {
+                url: 'https://boards.greenhouse.io/examplelabs/jobs/4012345',
+                urlKey: 'https://boards.greenhouse.io/examplelabs/jobs/4012345',
+                documents: [
+                    {
+                        kind: 'greenhouse.job',
+                        url: 'https://boards-api.greenhouse.io/v1/boards/examplelabs/jobs/4012345?questions=true',
+                        format: 'json',
+                        body: JSON.stringify(greenhouseJob),
+                        truncated: false,
+                    },
+                ],
+            }),
+        )
+        const parse = await finished(raw.id)
+        expect(parse).toMatchObject({
+            status: 'succeeded',
+            failureCode: null,
+            reusedFrom: null,
+            requirements: 4,
+            quotesNotFound: 1,
+        })
+
+        // One call: the prompt, the posting as data, the JSON Schema of the answer.
+        expect(t.llm.requests).toHaveLength(1)
+        const [request] = t.llm.requests
+        expect(request?.model).toBe('test-model')
+        expect(request?.reasoning_effort).toBe('low')
+        expect(request?.messages[0]?.content).toContain('deterministic vacancy-data extractor')
+        expect(request?.messages[1]?.content).toContain(`<vacancy>\n${POSTING}\n</vacancy>`)
+        expect(request?.messages[1]?.content).toContain(
+            '<link>https://boards.greenhouse.io/examplelabs/jobs/4012345</link>',
+        )
+        expect(request?.response_format.json_schema.schema).toMatchObject({
+            type: 'object',
+            additionalProperties: false,
+        })
+        expect(request?.metadata).toEqual({
+            purpose: 'vacancy-parse',
+        })
+
+        const detail = (await (await t.as()).get(`/api/v1/parses/${parse.id}`)).body
+        const { vacancy, report, applyForm } = detail
+        expect(vacancy).toMatchObject({
+            formatVersion: 1,
+            promptVersion: 2,
+            title: 'Senior Full-Stack Engineer',
+            role: 'fullstack',
+            primaryTech: 'TypeScript',
+            aiRole: false,
+            aiRequirements: true,
+            tags: [
+                'logistics',
+                'b2b',
+            ],
+        })
+        expect(vacancy.requirementItems.map((item: { id: string }) => item.id)).toEqual([
+            'R1',
+            'R2',
+            'R3',
+            'R4',
+        ])
+        expect(vacancy.requirementItems[0].technologies).toEqual([
+            'Node.js',
+            'PostgreSQL',
+        ])
+        expect(vacancy.requirementItems[3].technologies).toEqual([
+            'Kubernetes',
+        ])
+        expect(vacancy.skills).toEqual([
+            {
+                name: 'Node.js',
+                required: true,
+                kind: 'technology',
+            },
+            {
+                name: 'PostgreSQL',
+                required: true,
+                kind: 'technology',
+            },
+            {
+                name: 'TypeScript',
+                required: true,
+                kind: 'technology',
+            },
+            {
+                name: 'LLM',
+                required: true,
+                kind: 'keyword',
+            },
+            {
+                name: 'Kubernetes',
+                required: false,
+                kind: 'technology',
+            },
+            {
+                name: 'Dispatch tooling',
+                required: false,
+                kind: 'keyword',
+            },
+        ])
+        expect(report.requirements).toEqual({
+            total: 5,
+            kept: 4,
+            dropped: [
+                {
+                    id: 'R5',
+                    text: 'A degree in computer science',
+                    quote: 'A degree in computer science is required',
+                },
+            ],
+        })
+        expect(report.skills).toMatchObject({
+            total: 7,
+            kept: 6,
+            merged: [
+                'postgresql',
+            ],
+            rekinded: [
+                {
+                    name: 'LLM',
+                    from: 'technology',
+                    to: 'keyword',
+                },
+            ],
+        })
+        expect(applyForm.source).toBe('greenhouse')
+        expect(applyForm.url).toBe('https://boards.greenhouse.io/examplelabs/jobs/4012345')
+        expect(applyForm.fields.length).toBeGreaterThan(4)
+
+        const event = await t.events.next(candidate => candidate.aggregateId === raw.id)
+        expect(event).toMatchObject({
+            type: 'parser.vacancy.parsed.v1',
+            producer: 'tailor-parser',
+            payload: {
+                parseId: parse.id,
+                rawId: raw.id,
+                rawRevision: 1,
+                source: {
+                    sourceKind: 'manual',
+                    addedBy: OWNER,
+                    urlKey: 'https://boards.greenhouse.io/examplelabs/jobs/4012345',
+                },
+                versions: {
+                    format: 1,
+                    prompt: 2,
+                    model: 'test-model',
+                },
+                vacancy: {
+                    aiRequirements: true,
+                },
+                applyForm: {
+                    source: 'greenhouse',
+                },
+                quoteCheck: {
+                    total: 5,
+                    kept: 4,
+                },
+            },
+        })
+    })
+
+    it('takes the answer of an earlier parse of the same text instead of a second model call', async () => {
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        const text = `${POSTING}\nPosted again.`
+        const first = await announce(
+            rawItem(uuidv7(), {
+                text,
+            }),
+        )
+        const original = await finished(first.raw.id)
+        expect(original.status).toBe('succeeded')
+        expect(t.llm.requests).toHaveLength(1)
+
+        const second = await announce(
+            rawItem(uuidv7(), {
+                text,
+            }),
+        )
+        const reused = await finished(second.raw.id)
+        expect(reused).toMatchObject({
+            status: 'succeeded',
+            reusedFrom: original.id,
+        })
+        expect(t.llm.requests).toHaveLength(1)
+        expect(t.events.seen().filter(event => event.aggregateId === second.raw.id)).toHaveLength(1)
+    })
+
+    it('handles a redelivered event once', async () => {
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        const { raw, event } = await announce(
+            rawItem(uuidv7(), {
+                text: `${POSTING}\nDelivered twice.`,
+            }),
+        )
+        await t.bus.publish(event)
+        await finished(raw.id)
+        const rows = await t.db.execute(sql`select id from parses where raw_id = ${raw.id}`)
+        expect(rows.rows).toHaveLength(1)
+    })
+
+    it('leaves a parse failed with the code of the gateway, and parses again on retry', async () => {
+        t.llm.answer(() => ({
+            error: {
+                code: 'invalid_output',
+                retryable: false,
+            },
+        }))
+        const { raw } = await announce(
+            rawItem(uuidv7(), {
+                text: `${POSTING}\nThe model fails on this one.`,
+            }),
+        )
+        const failed = await finished(raw.id)
+        expect(failed).toMatchObject({
+            status: 'failed',
+            failureCode: 'llm_invalid_output',
+        })
+        expect(t.events.seen().filter(event => event.aggregateId === raw.id)).toEqual([])
+
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        const retried = await (await t.as()).post('/api/v1/parses/retry').send({
+            rawId: raw.id,
+        })
+        expect(retried.status).toBe(202)
+        expect(retried.body).toMatchObject({
+            attempt: 2,
+            status: 'queued',
+        })
+        expect(await finished(raw.id, 2)).toMatchObject({
+            status: 'succeeded',
+        })
+        const detail = (await (await t.as()).get(`/api/v1/parses/${retried.body.id}`)).body
+        expect(
+            detail.history.map((entry: { attempt: number; status: string }) => [
+                entry.attempt,
+                entry.status,
+            ]),
+        ).toEqual([
+            [
+                1,
+                'failed',
+            ],
+        ])
+    })
+
+    it('fails on an answer that is not the schema, without asking again', async () => {
+        t.llm.answer(() => ({
+            output: {
+                ...modelAnswer(),
+                role: 'wizard',
+            },
+        }))
+        const { raw } = await announce(
+            rawItem(uuidv7(), {
+                text: `${POSTING}\nOff the schema.`,
+            }),
+        )
+        expect(await finished(raw.id)).toMatchObject({
+            status: 'failed',
+            failureCode: 'llm_invalid_output',
+        })
+        expect(t.llm.requests).toHaveLength(1)
+    })
+
+    it('fails a parse whose raw item is gone or has a newer text', async () => {
+        const gone = uuidv7()
+        await t.bus.publish(
+            rawCreatedV1.create({
+                aggregateId: gone,
+                payload: {
+                    rawId: gone,
+                    revision: 1,
+                    sourceId: '019a5f00-0000-7000-8000-0000000000c1',
+                    sourceKind: 'manual',
+                    addedBy: null,
+                    textSha256: sha256('a text sources no longer has'),
+                },
+            }),
+        )
+        expect(await finished(gone)).toMatchObject({
+            status: 'failed',
+            failureCode: 'raw_not_found',
+        })
+
+        const stale = rawItem(uuidv7(), {
+            text: `${POSTING}\nNewer.`,
+            revision: 2,
+        })
+        t.sources.put(stale)
+        await t.bus.publish(
+            rawCreatedV1.create({
+                aggregateId: stale.id,
+                payload: {
+                    rawId: stale.id,
+                    revision: 1,
+                    sourceId: '019a5f00-0000-7000-8000-0000000000c1',
+                    sourceKind: 'manual',
+                    addedBy: null,
+                    textSha256: sha256('the older text'),
+                },
+            }),
+        )
+        expect(await finished(stale.id)).toMatchObject({
+            status: 'failed',
+            failureCode: 'superseded',
+        })
+        expect(t.llm.requests).toHaveLength(0)
+    })
+
+    it('refuses a retry while a parse is under way and of a raw item it never saw', async () => {
+        const { raw } = await announce(
+            rawItem(uuidv7(), {
+                text: `${POSTING}\nStill thinking.`,
+            }),
+        )
+        await eventually(async () => ((await latest(raw.id))?.status === 'running' ? true : undefined))
+        const busy = await (await t.as()).post('/api/v1/parses/retry').send({
+            rawId: raw.id,
+        })
+        expect(busy.status).toBe(409)
+        const unknown = await (await t.as()).post('/api/v1/parses/retry').send({
+            rawId: uuidv7(),
+        })
+        expect(unknown.status).toBe(404)
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        await finished(raw.id)
+    })
+
+    it('spells by the dictionary a person changed, on the next parse', async () => {
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        const before = await (await t.as()).get('/api/v1/dictionary/skills')
+        expect(before.body.items).toContainEqual({
+            name: 'PostgreSQL',
+            kind: 'technology',
+            keys: expect.arrayContaining([
+                'postgres',
+                'postgresql',
+            ]),
+        })
+        const put = await (await t.as()).put('/api/v1/dictionary/skills').send({
+            name: 'Dispatch tooling',
+            kind: 'technology',
+            aliases: [
+                'dispatch tools',
+            ],
+        })
+        expect(put.status).toBe(200)
+        expect(put.body.keys).toEqual([
+            'dispatchtooling',
+            'dispatchtools',
+        ])
+        const { raw } = await announce(
+            rawItem(uuidv7(), {
+                text: `${POSTING}\nAfter the dictionary changed.`,
+            }),
+        )
+        const parse = await finished(raw.id)
+        const { vacancy } = (await (await t.as()).get(`/api/v1/parses/${parse.id}`)).body
+        expect(vacancy.skills.at(-1)).toEqual({
+            name: 'Dispatch tooling',
+            required: false,
+            kind: 'technology',
+        })
+        await t.db.execute(sql`delete from skill_terms where name = 'Dispatch tooling'`)
+    })
+})
