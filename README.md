@@ -13,6 +13,7 @@ pnpm env:local       # .env from .env.example: port 4003, sources on :4002, the 
 pnpm db:migrate      # build + migrations (the seed of the dictionary) + the pg-boss schema
 pnpm dev
 pnpm verify          # lint + typecheck + build + test (Docker, or TEST_DATABASE_URL and TEST_RABBITMQ_URL)
+pnpm openapi:write   # openapi.json from the code (the contract consumers copy); a test fails while it is stale
 ```
 
 ## Environment

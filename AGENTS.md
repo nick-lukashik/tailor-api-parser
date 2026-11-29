@@ -11,6 +11,7 @@
 - `pnpm test:unit` (no Docker), `pnpm test:int` (Postgres and RabbitMQ in Testcontainers, or the ones at `TEST_DATABASE_URL` and `TEST_RABBITMQ_URL`; tables are truncated and the consumer's queues purged). Tests only through `vitest run`, never watch.
 - `pnpm db:generate --name <what_it_changes>`: an SQL migration from `src/db/schema.ts`; read the generated SQL.
 - `pnpm messaging:replay-dlq <queue> [--limit N]`: dead letters back to their queue.
+- `pnpm openapi:write`: writes `openapi.json` (the contract other services copy) from the code, with no database or broker; a unit test fails while the committed file differs (D-180). Run it after any change to a route or a schema of the API.
 - `pnpm format`: Biome with fixes.
 
 ## Structure
@@ -20,7 +21,7 @@
 - `src/common/`: infrastructure without business logic, from `nest-example`: `http`, `database`, `health`, `metrics`, `logging`, `openapi`, `context`, `messaging` (outbox, inbox, relay, consumers), `jobs` (pg-boss). `ids.ts`: UUID v7 made in code, so nothing needs PostgreSQL 18. Change shared code in `nest-example` first, then copy it here.
 - `src/request-budget.ts`, `src/access/`: copied from `tailor-api-profile` (the per-route budget; `@TailorAccess()`, the open mode, `GET /me`).
 - `src/db/`: Drizzle schema, types, `migrate.ts`; `drizzle/`: SQL migrations and `meta/` (generated).
-- `src/vacancy/`: the contract. `vacancy-format.ts` (`modelVacancySchema`: what the model fills; `vacancySchema`: the format v4 (skills carry `name` as written, `canonical`, the `oneOf` group and the `family`; requirements the `families` of their technologies) with `formatVersion`, `promptVersion`, `aiRequirements`), `apply-form.ts`. Copies live in tailor-api-catalog and tailor-api-gateway: change all three together.
+- `src/vacancy/`: the contract. `vacancy-format.ts` (`modelVacancySchema`: what the model fills; `vacancySchema`: the format v4 (skills carry `name` as written, `canonical`, the `oneOf` group and the `family`; requirements the `families` of their technologies) with `formatVersion`, `promptVersion`, `aiRequirements`), `apply-form.ts`. Consumers read it from `openapi.json` (`pnpm contracts:pull` on their side), never as a copy.
 - `src/parse/`: `parse.prompt.ts` (the prompt and its version), `postprocess.ts` (the code checks, pure), `raw-created.consumer.ts`, `parse.job.ts`, `parses.repository.ts`, `parses.service.ts`, `parses.controller.ts` (parses and the dictionary), `parser.events.ts`.
 - `src/apply/`: `extract.ts` (the apply form from the reader's documents), `html.ts` (form fields of plain HTML).
 - `src/dictionary/`: `seed.ts` (frozen with `0001_seed_skills`), `seed-sql.ts`, `families.ts` and `families-sql.ts` (frozen with `0004_seed_skill_families`, D-164), `dictionary.ts` (lookup), `dictionary.service.ts` (cached 60 s per pod).
