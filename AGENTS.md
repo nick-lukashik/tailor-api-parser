@@ -25,7 +25,7 @@
 - `src/parse/`: `parse.prompt.ts` (the prompt and its version), `postprocess.ts` (the code checks, pure), `raw-created.consumer.ts`, `parse.job.ts`, `parses.repository.ts`, `parses.service.ts`, `parses.controller.ts` (parses and the dictionary), `parser.events.ts`.
 - `src/apply/`: `extract.ts` (the apply form from the reader's documents), `html.ts` (form fields of plain HTML).
 - `src/dictionary/`: `seed.ts` (frozen with `0001_seed_skills`), `seed-sql.ts`, `families.ts` and `families-sql.ts` (frozen with `0004_seed_skill_families`, D-164), `dictionary.ts` (lookup), `dictionary.service.ts` (cached 60 s per pod).
-- `src/llm/`: the gateway's jobs client and the reading of its answers and errors. `src/sources-client/`: `GET /internal/raw/:id` of sources.
+- `src/llm/`: the gateway's jobs client and the reading of its answers and errors. `src/sources-client/`: `GET /internal/raw/:id` of sources; `src/catalog-client/`: which raw item a vacancy came from. Both typed by the upstreams' `contracts/*.openapi.json` (`pnpm contracts:pull`), checked at run time only for the fields read.
 - `test/`: integration tests; `stand-ins.ts` (sources and the gateway's jobs), `fixtures/` (an invented posting and a model answer), `bus.ts`.
 
 ## Conventions

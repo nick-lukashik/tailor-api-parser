@@ -2,12 +2,16 @@ import { Inject, Injectable } from '@nestjs/common'
 import type { ConfigType } from '@nestjs/config'
 import { z } from 'zod'
 import { sourcesConfig } from '../config/config.js'
+import type { components } from '../contracts/sources.js'
 
 /** One request to tailor-api-sources. */
 export const SOURCES_TIMEOUT_MS = 8_000
 
-/** What the parser needs of `GET /api/v1/internal/raw/:id`. */
-const rawItemSchema = z.object({
+/**
+ * The fields of `GET /api/v1/internal/raw/:id` the parser reads, checked at
+ * run time; the type is tailor-api-sources' own (`contracts/sources.openapi.json`).
+ */
+const rawItemSchema = z.looseObject({
     id: z.uuid(),
     revision: z.number().int(),
     url: z.string().nullable(),
@@ -28,7 +32,7 @@ const rawItemSchema = z.object({
         }),
     ),
 })
-export type RawItem = z.output<typeof rawItemSchema>
+export type RawItem = components['schemas']['RawItemFull']
 
 /** tailor-api-sources could not give the raw item. `retryable`: it was down or slow, not a refusal. */
 export class SourcesError extends Error {
@@ -69,9 +73,8 @@ export class SourcesClient {
         }
         if (response.status === 404) throw new SourcesError('raw_not_found', false)
         if (!response.ok) throw new SourcesError(`sources_http_${response.status}`, response.status >= 500)
-        const raw = rawItemSchema.safeParse(body)
-        if (!raw.success) throw new SourcesError('sources_bad_response', false)
-        return raw.data
+        if (!rawItemSchema.safeParse(body).success) throw new SourcesError('sources_bad_response', false)
+        return body as RawItem
     }
 
     /** For readiness: sources answers its liveness probe. */

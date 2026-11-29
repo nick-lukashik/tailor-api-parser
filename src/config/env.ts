@@ -30,6 +30,11 @@ export const envSchema = baseEnvSchema
         SOURCES_TOKEN: z.string().min(32, {
             error: 'at least 32 characters (the INTERNAL_API_TOKEN of tailor-api-sources)',
         }),
+        /** tailor-api-catalog: which raw item a vacancy came from (its reparse, 5.7), with its INTERNAL_API_TOKEN. */
+        CATALOG_URL: z.url().default('http://tailor-api-catalog.prod.svc'),
+        CATALOG_TOKEN: z.string().min(32, {
+            error: 'at least 32 characters (the INTERNAL_API_TOKEN of tailor-api-catalog)',
+        }),
         /** The token other services call `/api/v1/internal/*` with (tailor-api-generator, tailor-api-catalog). */
         INTERNAL_API_TOKEN: z.string().min(32, {
             error: 'at least 32 characters',

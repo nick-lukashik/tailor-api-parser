@@ -1,4 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common'
+import { CatalogClient } from '../catalog-client/catalog.client.js'
 import { HealthRegistry } from '../common/health/health.registry.js'
 import { DictionaryRepository } from '../dictionary/dictionary.repository.js'
 import { DictionaryService } from '../dictionary/dictionary.service.js'
@@ -22,6 +23,7 @@ import { RawCreatedConsumer } from './raw-created.consumer.js'
         DictionaryService,
         LlmGatewayClient,
         SourcesClient,
+        CatalogClient,
         ParsesRepository,
         ParseJob,
         ParsesService,

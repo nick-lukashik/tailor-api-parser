@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { ConfigType } from '@nestjs/config'
+import { CatalogClient, CatalogError } from '../catalog-client/catalog.client.js'
 import { DB } from '../common/database/database.js'
 import { AppError, notFound } from '../common/http/app-error.js'
 import { uuidv7 } from '../common/ids.js'
@@ -37,6 +38,7 @@ export class ParsesService {
         @Inject(llmConfig.KEY) private readonly config: ConfigType<typeof llmConfig>,
         private readonly repository: ParsesRepository,
         private readonly job: ParseJob,
+        private readonly catalog: CatalogClient,
     ) {}
 
     async latest(rawIds: string[]) {
@@ -94,11 +96,40 @@ export class ParsesService {
         }
     }
 
+    /** The versions a parse made now records (D-175). */
+    versions() {
+        return {
+            promptVersion: PARSE_PROMPT_VERSION,
+            formatVersion: VACANCY_FORMAT_VERSION,
+        }
+    }
+
+    /**
+     * The vacancy's raw item (the catalog's card says which) parsed again with
+     * today's prompt, format and model, on a person's request through the
+     * gateway; nothing asks for it by itself (D-175). An earlier answer of the
+     * same text and versions is taken without a model call. Not while a parse
+     * of it is under way.
+     */
+    async reparseVacancy(vacancyId: string): Promise<Parse> {
+        let rawId: string
+        try {
+            rawId = await this.catalog.rawIdOf(vacancyId)
+        } catch (error) {
+            if (error instanceof CatalogError && error.code === 'vacancy_not_found') throw notFound('Vacancy')
+            if (error instanceof CatalogError)
+                throw new AppError('UNAVAILABLE', 'tailor-api-catalog did not answer, retry later')
+            throw error
+        }
+        return this.retry(rawId, true)
+    }
+
     /**
      * Parses the newest revision of a raw item once more, with today's prompt
-     * and model and a new model call. Not while a parse of it is under way.
+     * and model and a new model call (`allowReuse`: an earlier answer of the
+     * same text and versions instead). Not while a parse of it is under way.
      */
-    async retry(rawId: string): Promise<Parse> {
+    async retry(rawId: string, allowReuse = false): Promise<Parse> {
         const row = await this.db.transaction(async tx => {
             const [latest] = await this.repository.latestByRaw(
                 [
@@ -121,7 +152,7 @@ export class ParsesService {
                 promptVersion: PARSE_PROMPT_VERSION,
                 model: this.config.model,
                 effort: this.config.effort,
-                allowReuse: false,
+                allowReuse,
             })
             await this.job.request(tx, parse.id)
             return parse
