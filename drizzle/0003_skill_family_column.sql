@@ -1,0 +1,1 @@
+ALTER TABLE "skill_terms" ADD COLUMN "family" text;

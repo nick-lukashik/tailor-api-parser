@@ -122,6 +122,8 @@ export const skillTermSchema = z
         /** The spelling a vacancy card shows. */
         name: z.string(),
         kind: z.enum(skillKinds),
+        /** The family of technologies doing the same job (D-164); null for none. */
+        family: z.string().nullable(),
         /** Every spelling that points at the term, as keys: lowercase letters, digits, `+`, `#`. */
         keys: z.array(z.string()),
     })
@@ -142,11 +144,36 @@ export const putSkillTermSchema = z
         name: z.string().trim().min(1).max(100),
         kind: z.enum(skillKinds),
         aliases: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
+        /** The family (`message-broker`, lowercase words with hyphens); null takes it out of one; left out keeps it. */
+        family: z
+            .string()
+            .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, {
+                error: 'lowercase words joined by hyphens: message-broker',
+            })
+            .max(64)
+            .nullable()
+            .optional(),
     })
     .meta({
         id: 'PutSkillTerm',
     })
 export type PutSkillTerm = z.output<typeof putSkillTermSchema>
+
+/** `GET /internal/skill-families`: every family with the names of its terms (D-164). */
+export const skillFamiliesSchema = z
+    .object({
+        families: z.array(
+            z.object({
+                /** `message-broker`, `frontend-framework`, … */
+                id: z.string(),
+                /** The names of its terms, as a card shows them. */
+                terms: z.array(z.string()),
+            }),
+        ),
+    })
+    .meta({
+        id: 'SkillFamilies',
+    })
 
 export const reparseSchema = z
     .strictObject({

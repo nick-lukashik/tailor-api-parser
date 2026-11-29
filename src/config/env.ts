@@ -30,6 +30,10 @@ export const envSchema = baseEnvSchema
         SOURCES_TOKEN: z.string().min(32, {
             error: 'at least 32 characters (the INTERNAL_API_TOKEN of tailor-api-sources)',
         }),
+        /** The token other services call `/api/v1/internal/*` with (tailor-api-generator, tailor-api-catalog). */
+        INTERNAL_API_TOKEN: z.string().min(32, {
+            error: 'at least 32 characters',
+        }),
         /** The platform model gateway (OpenAI-compatible) and this service's client key in it. */
         LLM_GATEWAY_URL: z.url().default('http://llm-gateway.prod.svc'),
         LLM_GATEWAY_KEY: z.string().min(32, {

@@ -34,6 +34,10 @@ export const accessConfig = registerAs('access', () => ({
     audience: env().TOKEN_AUDIENCE,
 }))
 
+export const internalConfig = registerAs('internal', () => ({
+    token: env().INTERNAL_API_TOKEN,
+}))
+
 export const sourcesConfig = registerAs('sources', () => ({
     url: base(env().SOURCES_URL),
     token: env().SOURCES_TOKEN,

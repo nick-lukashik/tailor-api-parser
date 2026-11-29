@@ -91,7 +91,7 @@ describe('toVacancy', () => {
     it('makes a vacancy of the single format', () => {
         const { vacancy } = run()
         expect(vacancySchema.safeParse(vacancy).success).toBe(true)
-        expect(vacancy.formatVersion).toBe(3)
+        expect(vacancy.formatVersion).toBe(4)
         expect(vacancy.promptVersion).toBe(4)
     })
 
@@ -172,6 +172,7 @@ describe('toVacancy', () => {
                 required: true,
                 kind: 'technology',
                 oneOf: null,
+                family: null,
             },
             {
                 name: 'Braintrust',
@@ -179,6 +180,7 @@ describe('toVacancy', () => {
                 required: false,
                 kind: 'technology',
                 oneOf: null,
+                family: null,
             },
             {
                 name: 'Calm on-call',
@@ -186,6 +188,7 @@ describe('toVacancy', () => {
                 required: false,
                 kind: 'keyword',
                 oneOf: null,
+                family: null,
             },
         ])
         expect(vacancy.primaryTech).toBe('Go')
@@ -272,6 +275,50 @@ describe('toVacancy', () => {
                 'AWS',
                 null,
             ],
+        ])
+    })
+
+    it('gives a skill and a requirement technology the family of the dictionary (D-164)', () => {
+        const families = new SkillDictionary([
+            ...SEED_TERMS.flatMap(termRows),
+            {
+                key: 'kafka',
+                name: 'Kafka',
+                kind: 'technology',
+                family: 'message-broker',
+            },
+        ])
+        const { vacancy } = toVacancy(
+            modelAnswer({
+                requirementItems: [
+                    item('Experience with K8s is a plus', {
+                        technologies: [
+                            'kafka',
+                            'Node.js',
+                        ],
+                    }),
+                ],
+                skills: [
+                    {
+                        name: 'Kafka',
+                        required: true,
+                        kind: 'technology',
+                        oneOf: null,
+                    },
+                ],
+            }),
+            {
+                rawText: POSTING,
+                promptVersion: 4,
+                dictionary: families,
+            },
+        )
+        expect(vacancy.skills[0]?.family).toBe('message-broker')
+        expect(vacancy.requirementItems[0]?.families).toEqual([
+            {
+                technology: 'kafka',
+                family: 'message-broker',
+            },
         ])
     })
 })

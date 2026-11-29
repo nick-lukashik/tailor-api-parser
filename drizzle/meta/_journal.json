@@ -22,6 +22,20 @@
       "when": 1795595042453,
       "tag": "0002_api_design_apart",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795798894297,
+      "tag": "0003_skill_family_column",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795798894649,
+      "tag": "0004_seed_skill_families",
+      "breakpoints": true
     }
   ]
 }

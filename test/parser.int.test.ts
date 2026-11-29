@@ -116,7 +116,7 @@ describe('raw items into vacancies', () => {
         const detail = (await (await t.as()).get(`/api/v1/parses/${parse.id}`)).body
         const { vacancy, report, applyForm } = detail
         expect(vacancy).toMatchObject({
-            formatVersion: 3,
+            formatVersion: 4,
             promptVersion: 4,
             title: 'Senior Full-Stack Engineer',
             role: 'fullstack',
@@ -142,6 +142,19 @@ describe('raw items into vacancies', () => {
         expect(vacancy.requirementItems[3].technologies).toEqual([
             'K8s',
         ])
+        // The families of the dictionary (D-164): Postgres is a relational database, K8s an orchestrator.
+        expect(vacancy.requirementItems[0].families).toEqual([
+            {
+                technology: 'Postgres',
+                family: 'relational-db',
+            },
+        ])
+        expect(vacancy.requirementItems[3].families).toEqual([
+            {
+                technology: 'K8s',
+                family: 'container-orchestration',
+            },
+        ])
         expect(vacancy.skills).toEqual([
             {
                 name: 'Node.js',
@@ -149,6 +162,7 @@ describe('raw items into vacancies', () => {
                 required: true,
                 kind: 'technology',
                 oneOf: null,
+                family: null,
             },
             {
                 name: 'Postgres',
@@ -156,6 +170,7 @@ describe('raw items into vacancies', () => {
                 required: true,
                 kind: 'technology',
                 oneOf: null,
+                family: 'relational-db',
             },
             {
                 name: 'TypeScript',
@@ -163,6 +178,7 @@ describe('raw items into vacancies', () => {
                 required: true,
                 kind: 'technology',
                 oneOf: null,
+                family: null,
             },
             {
                 name: 'LLM',
@@ -170,6 +186,7 @@ describe('raw items into vacancies', () => {
                 required: true,
                 kind: 'keyword',
                 oneOf: null,
+                family: null,
             },
             {
                 name: 'K8s',
@@ -177,6 +194,7 @@ describe('raw items into vacancies', () => {
                 required: false,
                 kind: 'technology',
                 oneOf: null,
+                family: 'container-orchestration',
             },
             {
                 name: 'Dispatch tooling',
@@ -184,6 +202,7 @@ describe('raw items into vacancies', () => {
                 required: false,
                 kind: 'keyword',
                 oneOf: null,
+                family: null,
             },
         ])
         expect(report.requirements).toEqual({
@@ -229,7 +248,7 @@ describe('raw items into vacancies', () => {
                     urlKey: 'https://boards.greenhouse.io/examplelabs/jobs/4012345',
                 },
                 versions: {
-                    format: 3,
+                    format: 4,
                     prompt: 4,
                     model: 'test-model',
                 },
@@ -432,6 +451,7 @@ describe('raw items into vacancies', () => {
         expect(before.body.items).toContainEqual({
             name: 'PostgreSQL',
             kind: 'technology',
+            family: 'relational-db',
             keys: expect.arrayContaining([
                 'postgres',
                 'postgresql',
@@ -462,6 +482,7 @@ describe('raw items into vacancies', () => {
             required: false,
             kind: 'technology',
             oneOf: null,
+            family: null,
         })
         await t.db.execute(sql`delete from skill_terms where name = 'Dispatch tooling'`)
     })
@@ -488,5 +509,36 @@ describe('raw items into vacancies', () => {
         })
         expect(t.llm.requests.length).toBe(calls)
         expect((await (await t.as()).post('/api/v1/parses/reparse-outdated').send({})).body.queued).toBe(0)
+    })
+
+    it('gives the families of technologies to other services, with the service token only', async () => {
+        expect((await t.http().get('/api/v1/internal/skill-families')).status).toBe(401)
+        expect((await (await t.as()).get('/api/v1/internal/skill-families')).status).toBe(401)
+        const res = await t.internal().get('/api/v1/internal/skill-families')
+        expect(res.status).toBe(200)
+        expect(res.body.families.length).toBeGreaterThanOrEqual(15)
+        const family = (id: string) =>
+            res.body.families.find((item: { id: string }) => item.id === id)?.terms as string[] | undefined
+        expect(family('message-broker')).toEqual(
+            expect.arrayContaining([
+                'Kafka',
+                'RabbitMQ',
+                'Amazon SQS',
+            ]),
+        )
+        expect(family('frontend-framework')).toEqual(
+            expect.arrayContaining([
+                'React',
+                'Vue',
+                'Angular',
+            ]),
+        )
+        expect(family('python-web-framework')).toEqual(
+            expect.arrayContaining([
+                'Django',
+                'FastAPI',
+                'Flask',
+            ]),
+        )
     })
 })

@@ -20,16 +20,28 @@ export class DictionaryRepository {
             name: string
             kind: SkillKind
         }[],
+        /** The family to set on them; undefined keeps the one each has. */
+        family?: string | null,
     ) {
         if (rows.length === 0) return
         await this.db
             .insert(skillTerms)
-            .values(rows)
+            .values(
+                rows.map(row => ({
+                    ...row,
+                    family: family ?? null,
+                })),
+            )
             .onConflictDoUpdate({
                 target: skillTerms.key,
                 set: {
                     name: sql`excluded.name`,
                     kind: sql`excluded.kind`,
+                    ...(family === undefined
+                        ? {}
+                        : {
+                              family: sql`excluded.family`,
+                          }),
                     updatedAt: new Date(),
                 },
             })
