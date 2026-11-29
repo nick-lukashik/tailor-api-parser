@@ -4,16 +4,18 @@ import { type ModelVacancy, requirementCategories, roles } from '../vacancy/vaca
  * The prompt of the single vacancy format. Version 1 was the one tried on
  * three postings (the old parser's rules plus the requirement rules of the old
  * CV analysis, without a candidate); version 2 adds the kind of a skill and an
- * example that fills every field. Bump it with any change to the wording or
+ * example that fills every field; version 3 counts any requirement about AI,
+ * LLMs, agents or models as AI, a light one too, but not AI coding tools
+ * (D-143); version 4 groups alternative skills with `oneOf` (D-145). Bump it with any change to the wording or
  * to `modelVacancySchema`: vacancies are then parsed again in batches.
  */
-export const PARSE_PROMPT_VERSION = 2
+export const PARSE_PROMPT_VERSION = 4
 
 const example: {
     input: string
     output: ModelVacancy
 } = {
-    input: 'Acme seeks a Senior Node.js Engineer to build the APIs of its logistics platform. Remote in EU. 5+ years of backend development and PostgreSQL required; AWS nice to have. Apply at jobs@example.com.',
+    input: 'Acme seeks a Senior Node.js Engineer to build the APIs of its logistics platform. Remote in EU. 5+ years of backend development and PostgreSQL or MySQL required; AWS nice to have. Apply at jobs@example.com.',
     output: {
         kind: 'specific',
         kindReason: 'The posting names one role with concrete requirements.',
@@ -54,19 +56,20 @@ const example: {
                     'BE',
                 ],
                 technologies: [],
-                quote: '5+ years of backend development and PostgreSQL required',
+                quote: '5+ years of backend development and PostgreSQL or MySQL required',
             },
             {
                 id: 'R3',
-                text: 'PostgreSQL',
+                text: 'PostgreSQL or MySQL',
                 importance: 'must',
                 categories: [
                     'BE',
                 ],
                 technologies: [
                     'PostgreSQL',
+                    'MySQL',
                 ],
-                quote: '5+ years of backend development and PostgreSQL required',
+                quote: '5+ years of backend development and PostgreSQL or MySQL required',
             },
             {
                 id: 'R4',
@@ -86,31 +89,42 @@ const example: {
                 name: 'Node.js',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'PostgreSQL',
                 required: true,
                 kind: 'technology',
+                oneOf: 'database',
+            },
+            {
+                name: 'MySQL',
+                required: true,
+                kind: 'technology',
+                oneOf: 'database',
             },
             {
                 name: 'Backend development',
                 required: true,
                 kind: 'keyword',
+                oneOf: null,
             },
             {
                 name: 'APIs',
                 required: true,
                 kind: 'keyword',
+                oneOf: null,
             },
             {
                 name: 'AWS',
                 required: false,
                 kind: 'technology',
+                oneOf: null,
             },
         ],
         requirements: [
             '5+ years of backend development',
-            'PostgreSQL',
+            'PostgreSQL or MySQL',
         ],
         responsibilities: [
             'Build the APIs of the logistics platform',
@@ -130,7 +144,7 @@ const example: {
             },
         ],
         summary:
-            'Acme is hiring a senior Node.js engineer to build the APIs of its logistics platform, remotely from the EU. Five years of backend development and PostgreSQL are required; AWS is a plus.',
+            'Acme is hiring a senior Node.js engineer to build the APIs of its logistics platform, remotely from the EU. Five years of backend development and PostgreSQL or MySQL are required; AWS is a plus.',
         warnings: [],
     },
 }
@@ -147,7 +161,7 @@ const CATEGORY_MEANINGS: Record<(typeof requirementCategories)[number], string> 
     EE: 'delivery across frontend and backend',
     CO: 'collaboration',
     UX: 'user interaction and accessibility',
-    AI: 'building AI product capabilities',
+    AI: 'AI, LLMs, agents or models: building, integrating, evaluating or understanding them',
 }
 
 export const PARSE_SYSTEM_PROMPT = `You are a deterministic vacancy-data extractor, not a copywriter.
@@ -169,9 +183,9 @@ Field rules:
 - employmentType: full-time, part-time, contract, freelance, internship or temporary, only if stated.
 - salary: null when no figure is given; otherwise min and max as plain numbers (a single figure is both), the ISO 4217 currency code if known, and the period (hour, day, week, month, year) if stated.
 - requirementItems: extract atomic job requirements from the posting text. Do not add requirements absent from the text. Each requirement has a unique id R1, R2, …, concise text, importance (must: explicitly required; responsibility: the actual work; preferred: optional or a plus), one to three categories, and the technologies it names, in English: the posting's spelling when it is English, else the technology's canonical English name. Split unrelated requirements, deduplicate repeated ones, keep qualifiers (years, proficiency, required or preferred).
-  Categories: ${requirementCategories.map(category => `${category} ${CATEGORY_MEANINGS[category]}`).join('; ')}. Using Codex, Claude or Cursor to write code is not an AI product requirement; count developer tooling as engineering quality.
+  Categories: ${requirementCategories.map(category => `${category} ${CATEGORY_MEANINGS[category]}`).join('; ')}. Mark AI on every requirement about AI, LLMs, agents or models, even a light one such as understanding or keeping up with new model capabilities, evaluating models or writing prompts. Using Codex, Claude, Cursor or another AI tool to write code is not an AI requirement; count developer tooling as engineering quality.
   quote: for every requirementItem, the exact words of the posting it comes from, copied character for character (one phrase or sentence, at most 200 characters, never across a line break). A requirement you cannot quote does not exist.
-- skills: technologies, tools and skills named in the posting, each once, with required true when the posting demands it and false when it is a plus. kind: technology for a named language, framework, library, database, tool, platform, protocol or service; keyword for everything else the posting lists as a skill (a practice, a domain, a generic phrase such as APIs, Backend development, Distributed systems).
+- skills: technologies, tools and skills named in the posting, each once, with required true when the posting demands it and false when it is a plus. kind: technology for a named language, framework, library, database, tool, platform, protocol or service; keyword for everything else the posting lists as a skill (a practice, a domain, a generic phrase such as APIs, Backend development, Distributed systems). oneOf: when the posting asks for any one of several skills ("PostgreSQL or MySQL", "Kafka, RabbitMQ, SQS or similar", "Python or TypeScript", "AWS, Azure or GCP"), give each of them the same short lowercase label (database, queue, language, cloud); null for a skill asked by itself.
 - requirements: candidate qualifications that are demanded; niceToHave: those that are preferred or optional. Each requirement belongs in exactly one of the two. Preserve geography, visa, language, contract and compensation restrictions.
 - responsibilities: work to perform. Requirements describe the candidate, responsibilities the work: do not convert one into the other.
 - tags: three to eight short lowercase tags for search: the domain (fintech, devtools), the product type (b2b, saas), the company stage if stated. No technologies here.

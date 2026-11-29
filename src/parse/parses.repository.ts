@@ -36,6 +36,33 @@ export class ParsesRepository {
         })
     }
 
+    /**
+     * The newest parse of every raw item whose newest parse is older than the
+     * given prompt or format: succeeded ones, and failed ones too when asked.
+     */
+    async outdated(
+        promptVersion: number,
+        formatVersion: number,
+        limit: number,
+        withFailed = false,
+    ): Promise<ParseRow[]> {
+        const statuses = withFailed ? sql`('succeeded', 'failed')` : sql`('succeeded')`
+        const result = await this.db.execute<{
+            id: string
+        }>(sql`
+            select id from (
+                select distinct on (raw_id) id, status, prompt_version, format_version
+                  from parses
+                 order by raw_id, raw_revision desc, attempt desc
+            ) latest
+             where status in ${statuses}
+               and (prompt_version < ${promptVersion} or format_version < ${formatVersion})
+             limit ${limit}`)
+        const ids = result.rows.map(row => row.id)
+        if (ids.length === 0) return []
+        return this.db.select().from(parses).where(inArray(parses.id, ids))
+    }
+
     historyOfRaw(rawId: string): Promise<ParseRow[]> {
         return this.db
             .select()
@@ -44,7 +71,11 @@ export class ParsesRepository {
             .orderBy(desc(parses.rawRevision), desc(parses.attempt))
     }
 
-    /** A finished parse of the same text by the same prompt, format and model: its answer can be taken as is. */
+    /**
+     * A finished parse of the same text by the same prompt and model: its answer
+     * can be taken as is. The format does not matter: the model's answer depends
+     * on the prompt only, and code makes the format of it again.
+     */
     async findReusable(parse: ParseRow): Promise<ParseRow | undefined> {
         const [row] = await this.db
             .select()
@@ -53,7 +84,6 @@ export class ParsesRepository {
                 and(
                     eq(parses.textSha256, parse.textSha256),
                     eq(parses.promptVersion, parse.promptVersion),
-                    eq(parses.formatVersion, parse.formatVersion),
                     eq(parses.model, parse.model),
                     eq(parses.status, 'succeeded'),
                     isNotNull(parses.answer),

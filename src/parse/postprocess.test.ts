@@ -84,15 +84,15 @@ describe('toVacancy', () => {
     const run = (overrides = {}) =>
         toVacancy(modelAnswer(overrides), {
             rawText: POSTING,
-            promptVersion: 2,
+            promptVersion: 4,
             dictionary,
         })
 
     it('makes a vacancy of the single format', () => {
         const { vacancy } = run()
         expect(vacancySchema.safeParse(vacancy).success).toBe(true)
-        expect(vacancy.formatVersion).toBe(1)
-        expect(vacancy.promptVersion).toBe(2)
+        expect(vacancy.formatVersion).toBe(3)
+        expect(vacancy.promptVersion).toBe(4)
     })
 
     it('counts aiRequirements from the requirements that were kept', () => {
@@ -135,47 +135,57 @@ describe('toVacancy', () => {
         ])
     })
 
-    it('spells skills by the dictionary, merges spellings and lets the dictionary decide the kind', () => {
+    it("keeps the posting's spelling, adds the dictionary's name, merges spellings and lets the dictionary decide the kind", () => {
         const { vacancy, report } = run({
             skills: [
                 {
                     name: 'ReactJS',
                     required: false,
                     kind: 'keyword',
+                    oneOf: null,
                 },
                 {
                     name: 'react',
                     required: true,
                     kind: 'technology',
+                    oneOf: null,
                 },
                 {
                     name: 'Braintrust',
                     required: false,
                     kind: 'technology',
+                    oneOf: null,
                 },
                 {
                     name: 'Calm on-call',
                     required: false,
                     kind: 'keyword',
+                    oneOf: null,
                 },
             ],
             primaryTech: 'golang',
         })
         expect(vacancy.skills).toEqual([
             {
-                name: 'React',
+                name: 'ReactJS',
+                canonical: 'React',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'Braintrust',
+                canonical: 'Braintrust',
                 required: false,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'Calm on-call',
+                canonical: 'Calm on-call',
                 required: false,
                 kind: 'keyword',
+                oneOf: null,
             },
         ])
         expect(vacancy.primaryTech).toBe('Go')
@@ -194,7 +204,7 @@ describe('toVacancy', () => {
             ],
             rekinded: [
                 {
-                    name: 'React',
+                    name: 'ReactJS',
                     from: 'keyword',
                     to: 'technology',
                 },
@@ -219,5 +229,49 @@ describe('toVacancy', () => {
             'b2b',
         ])
         expect(vacancy.primaryTech).toBeNull()
+    })
+
+    it('keeps alternative skills as one group and drops a group of one', () => {
+        const { vacancy } = run({
+            skills: [
+                {
+                    name: 'Kafka',
+                    required: true,
+                    kind: 'technology',
+                    oneOf: 'Queue',
+                },
+                {
+                    name: 'RabbitMQ',
+                    required: true,
+                    kind: 'technology',
+                    oneOf: 'queue ',
+                },
+                {
+                    name: 'AWS',
+                    required: true,
+                    kind: 'technology',
+                    oneOf: 'cloud',
+                },
+            ],
+        })
+        expect(
+            vacancy.skills.map(skill => [
+                skill.name,
+                skill.oneOf,
+            ]),
+        ).toEqual([
+            [
+                'Kafka',
+                'queue',
+            ],
+            [
+                'RabbitMQ',
+                'queue',
+            ],
+            [
+                'AWS',
+                null,
+            ],
+        ])
     })
 })

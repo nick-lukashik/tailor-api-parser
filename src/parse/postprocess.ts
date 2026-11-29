@@ -25,7 +25,7 @@ export type ParseReport = {
     skills: {
         total: number
         kept: number
-        /** Spellings changed to the dictionary's: `from` → `to`. */
+        /** Spellings the dictionary knows under another name: `from` (kept as `name`) → `to` (`canonical`). */
         respelled: {
             from: string
             to: string
@@ -86,57 +86,67 @@ const unique = (values: string[]) => {
     return out
 }
 
-/** Dictionary spellings, each technology once (by its key). */
-const spellAll = (names: string[], dictionary: SkillDictionary) => {
-    const seen = new Set<string>()
-    const out: string[] = []
-    for (const name of names) {
-        const spelled = dictionary.spell(name)
-        const key = skillKey(spelled)
-        if (!key || seen.has(key)) continue
-        seen.add(key)
-        out.push(spelled)
-    }
-    return out
-}
-
-function normalizeSkills(skills: VacancySkill[], dictionary: SkillDictionary, report: ParseReport['skills']) {
+function normalizeSkills(
+    skills: ModelVacancy['skills'],
+    dictionary: SkillDictionary,
+    report: ParseReport['skills'],
+): VacancySkill[] {
     const byKey = new Map<string, VacancySkill>()
     for (const skill of skills) {
         const given = skill.name.replace(/\s+/g, ' ').trim()
         if (!given) continue
         const term = dictionary.find(given)
-        const name = term?.name ?? given
+        const canonical = term?.name ?? given
         const kind = term?.kind ?? skill.kind
-        const key = skillKey(name) || name.toLowerCase()
-        if (name !== given)
+        const key = skillKey(canonical) || canonical.toLowerCase()
+        if (canonical !== given)
             report.respelled.push({
                 from: given,
-                to: name,
+                to: canonical,
             })
         if (kind !== skill.kind)
             report.rekinded.push({
-                name,
+                name: given,
                 from: skill.kind,
                 to: kind,
             })
         const existing = byKey.get(key)
         if (existing) {
-            // Required once is required.
+            // Required once is required; the first spelling of the posting stays.
             existing.required = existing.required || skill.required
             report.merged.push(given)
             continue
         }
         byKey.set(key, {
-            name,
+            name: given,
+            canonical,
             required: skill.required,
             kind,
+            oneOf: groupLabel(skill.oneOf),
         })
     }
+    // A group of one is no choice: that skill is asked by itself.
+    const sizes = new Map<string, number>()
+    for (const skill of byKey.values()) if (skill.oneOf) sizes.set(skill.oneOf, (sizes.get(skill.oneOf) ?? 0) + 1)
     return [
         ...byKey.values(),
-    ]
+    ].map(skill =>
+        skill.oneOf && (sizes.get(skill.oneOf) ?? 0) < 2
+            ? {
+                  ...skill,
+                  oneOf: null,
+              }
+            : skill,
+    )
 }
+
+/** A `oneOf` label as code compares it: lowercase words joined by hyphens; null for none. */
+const groupLabel = (label: string | null): string | null =>
+    label
+        ?.toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || null
 
 /**
  * The model's answer into the vacancy of the single format: requirements whose
@@ -170,7 +180,7 @@ export function toVacancy(
             categories: [
                 ...new Set(item.categories),
             ],
-            technologies: spellAll(item.technologies, dictionary),
+            technologies: unique(item.technologies),
         }
     })
     const skillsReport: ParseReport['skills'] = {

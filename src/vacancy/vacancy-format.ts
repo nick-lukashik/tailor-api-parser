@@ -5,7 +5,15 @@ import { z } from 'zod'
  * vacancy, without any profile, and what the catalog stores and the generator
  * takes as is. A change of a field's meaning is a new `VACANCY_FORMAT_VERSION`.
  */
-export const VACANCY_FORMAT_VERSION = 1
+export const VACANCY_FORMAT_VERSION = 3
+
+/*
+ * Version 2 (D-140): a skill keeps the posting's own spelling in `name` and
+ * gets `canonical`, the dictionary's name, for search, filters and matching.
+ * In version 1 `name` was the dictionary's spelling.
+ * Version 3 (D-145): skills the posting names as alternatives ("Kafka, RabbitMQ
+ * or SQS") share a `oneOf` label; any one of the group is enough.
+ */
 
 const text = z.string()
 const maybe = z.string().nullable()
@@ -74,7 +82,8 @@ export const requirementImportances = [
  * What a requirement is about: FE frontend, BE backend, AR architecture, RE
  * reliability, PF performance, QA testing and quality, SE security, OW
  * ownership, EE delivery across frontend and backend, CO collaboration, UX
- * user interaction and accessibility, AI building AI product capabilities.
+ * user interaction and accessibility, AI anything about AI, LLMs, agents or
+ * models, a light requirement too, but not the use of AI coding tools (D-143).
  */
 export const requirementCategories = [
     'FE',
@@ -111,10 +120,25 @@ export const requirementItemSchema = z.strictObject({
 })
 export type RequirementItem = z.output<typeof requirementItemSchema>
 
-export const vacancySkillSchema = z.strictObject({
+/** A skill as the model gives it: the posting's spelling. */
+export const modelSkillSchema = z.strictObject({
     name: text,
     required: z.boolean(),
     kind: z.enum(skillKinds),
+    /** A short label shared by skills the posting names as alternatives (any one is enough); null for the others. */
+    oneOf: z.string().nullable(),
+})
+
+/** A skill of the format: as written, and the dictionary's name for search, filters and matching. */
+export const vacancySkillSchema = z.strictObject({
+    /** As the posting spells it; what a card and a CV show. */
+    name: text,
+    /** The dictionary's name of the same skill (`Node` → `Node.js`); `name` itself when the dictionary does not know it. */
+    canonical: text,
+    required: z.boolean(),
+    kind: z.enum(skillKinds),
+    /** Skills with the same label are alternatives: the posting asks for any one of them. Null: asked by itself. */
+    oneOf: z.string().nullable(),
 })
 export type VacancySkill = z.output<typeof vacancySkillSchema>
 
@@ -153,7 +177,7 @@ export const modelVacancySchema = z.strictObject({
         })
         .nullable(),
     requirementItems: z.array(requirementItemSchema),
-    skills: z.array(vacancySkillSchema),
+    skills: z.array(modelSkillSchema),
     requirements: z.array(text),
     responsibilities: z.array(text),
     niceToHave: z.array(text),
@@ -176,6 +200,7 @@ export const vacancySchema = z
         formatVersion: z.literal(VACANCY_FORMAT_VERSION),
         promptVersion: z.number().int().min(1),
         ...modelVacancySchema.shape,
+        skills: z.array(vacancySkillSchema),
         /** True when at least one requirement has the category `AI` (D-137). Counted by code. */
         aiRequirements: z.boolean(),
     })

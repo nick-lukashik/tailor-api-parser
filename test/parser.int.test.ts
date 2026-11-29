@@ -116,8 +116,8 @@ describe('raw items into vacancies', () => {
         const detail = (await (await t.as()).get(`/api/v1/parses/${parse.id}`)).body
         const { vacancy, report, applyForm } = detail
         expect(vacancy).toMatchObject({
-            formatVersion: 1,
-            promptVersion: 2,
+            formatVersion: 3,
+            promptVersion: 4,
             title: 'Senior Full-Stack Engineer',
             role: 'fullstack',
             primaryTech: 'TypeScript',
@@ -134,43 +134,56 @@ describe('raw items into vacancies', () => {
             'R3',
             'R4',
         ])
+        // Requirements keep the technologies as the posting wrote them.
         expect(vacancy.requirementItems[0].technologies).toEqual([
             'Node.js',
-            'PostgreSQL',
+            'Postgres',
         ])
         expect(vacancy.requirementItems[3].technologies).toEqual([
-            'Kubernetes',
+            'K8s',
         ])
         expect(vacancy.skills).toEqual([
             {
                 name: 'Node.js',
+                canonical: 'Node.js',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
-                name: 'PostgreSQL',
+                name: 'Postgres',
+                canonical: 'PostgreSQL',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'TypeScript',
+                canonical: 'TypeScript',
                 required: true,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'LLM',
+                canonical: 'LLM',
                 required: true,
                 kind: 'keyword',
+                oneOf: null,
             },
             {
-                name: 'Kubernetes',
+                name: 'K8s',
+                canonical: 'Kubernetes',
                 required: false,
                 kind: 'technology',
+                oneOf: null,
             },
             {
                 name: 'Dispatch tooling',
+                canonical: 'Dispatch tooling',
                 required: false,
                 kind: 'keyword',
+                oneOf: null,
             },
         ])
         expect(report.requirements).toEqual({
@@ -216,8 +229,8 @@ describe('raw items into vacancies', () => {
                     urlKey: 'https://boards.greenhouse.io/examplelabs/jobs/4012345',
                 },
                 versions: {
-                    format: 1,
-                    prompt: 2,
+                    format: 3,
+                    prompt: 4,
                     model: 'test-model',
                 },
                 vacancy: {
@@ -259,6 +272,8 @@ describe('raw items into vacancies', () => {
             reusedFrom: original.id,
         })
         expect(t.llm.requests).toHaveLength(1)
+        // The relay publishes after the commit: wait for the event, then check it came once.
+        await t.events.next(event => event.aggregateId === second.raw.id)
         expect(t.events.seen().filter(event => event.aggregateId === second.raw.id)).toHaveLength(1)
     })
 
@@ -409,7 +424,7 @@ describe('raw items into vacancies', () => {
         await finished(raw.id)
     })
 
-    it('spells by the dictionary a person changed, on the next parse', async () => {
+    it('names and kinds skills by the dictionary a person changed, on the next parse', async () => {
         t.llm.answer(() => ({
             output: modelAnswer(),
         }))
@@ -443,9 +458,35 @@ describe('raw items into vacancies', () => {
         const { vacancy } = (await (await t.as()).get(`/api/v1/parses/${parse.id}`)).body
         expect(vacancy.skills.at(-1)).toEqual({
             name: 'Dispatch tooling',
+            canonical: 'Dispatch tooling',
             required: false,
             kind: 'technology',
+            oneOf: null,
         })
         await t.db.execute(sql`delete from skill_terms where name = 'Dispatch tooling'`)
+    })
+
+    it('parses again what an older format made, taking the earlier answer without a model call', async () => {
+        t.llm.answer(() => ({
+            output: modelAnswer(),
+        }))
+        const { raw } = await announce(
+            rawItem(uuidv7(), {
+                text: `${POSTING}\nMade by format 1.`,
+            }),
+        )
+        const first = await finished(raw.id)
+        await t.db.execute(sql`update parses set format_version = 1 where id = ${first.id}`)
+        const calls = t.llm.requests.length
+        const res = await (await t.as()).post('/api/v1/parses/reparse-outdated').send({})
+        expect(res.status).toBe(202)
+        expect(res.body.queued).toBeGreaterThanOrEqual(1)
+        const again = await finished(raw.id, 2)
+        expect(again).toMatchObject({
+            status: 'succeeded',
+            reusedFrom: first.id,
+        })
+        expect(t.llm.requests.length).toBe(calls)
+        expect((await (await t.as()).post('/api/v1/parses/reparse-outdated').send({})).body.queued).toBe(0)
     })
 })
